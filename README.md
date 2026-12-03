@@ -14,6 +14,22 @@ place full of ideas that you only see once you go looking.
 
 ![Mare Ingenii: ideas as glowing nodes, coloured by region, with amber wormholes between regions](docs/screenshot.png)
 
+## Getting around
+
+| | Mouse | Trackpad | Touch screen |
+|---|---|---|---|
+| **Rotate** | left-drag | click-drag | one-finger drag |
+| **Zoom** | scroll wheel | two-finger scroll | pinch |
+| **Pan** | right-drag, or Shift + left-drag | Shift + click-drag | two-finger drag |
+| **Open a card** | click a glowing node, or a name in the results list | tap | tap |
+
+- **Search** (top left) filters the map as you type; **✕** or **Esc** clears it.
+- **☰ filters** shows one region at a time; **+** opens its sub-regions. **Esc** closes the drawer.
+- **The timeline** (top centre) hides everything after the year you drag it to; **reset** brings it back.
+- Search, filters and timeline combine, so a card must pass all three to show.
+- **Legend toggles** (bottom left): **edges**, **spin** (the slow auto-rotation, which stops as soon as you drag),
+  **axes**, and **status** to colour nodes by what needs attention instead of by region.
+
 ## What it does
 
 - **Ingests ideas** from a JSON file, or from a dedicated email inbox: send yourself `Idea: ...` or
