@@ -1,0 +1,52 @@
+{
+  "regions": [
+    {
+      "name": "ai-and-ml",
+      "scope": "Artificial intelligence, machine learning, deep learning, LLMs, and related algorithms and ethics."
+    },
+    {
+      "name": "hardware-and-iot",
+      "scope": "Physical computing, electronics, robotics, sensors, 3D printing, and Internet of Things devices."
+    },
+    {
+      "name": "software-and-devops",
+      "scope": "Programming languages, software architecture, development tools, cloud infrastructure, and system administration."
+    },
+    {
+      "name": "science-and-physics",
+      "scope": "Fundamental sciences including physics, chemistry, biology, astronomy, and scientific history."
+    },
+    {
+      "name": "home-and-living",
+      "scope": "Home automation, interior design, furniture, kitchenware, and domestic lifestyle management."
+    },
+    {
+      "name": "creative-arts",
+      "scope": "Writing, film, music, comedy, performance, visual arts, and storytelling."
+    },
+    {
+      "name": "business-and-finance",
+      "scope": "Entrepreneurship, finance, marketing, business models, and economic theory."
+    },
+    {
+      "name": "people-and-society",
+      "scope": "Psychology, relationships, parenting, sociology, culture, and personal development."
+    },
+    {
+      "name": "food-and-culture",
+      "scope": "Cooking, recipes, dining, cocktails, and specific cultural traditions or cuisines."
+    },
+    {
+      "name": "games-and-play",
+      "scope": "Board games, video games, party games, magic tricks, and recreational activities."
+    },
+    {
+      "name": "health-and-body",
+      "scope": "Physical health, fitness, mental health, medical technology, and biology."
+    },
+    {
+      "name": "travel-and-outdoors",
+      "scope": "Travel, camping, outdoors, geography, and exploration."
+    }
+  ]
+}

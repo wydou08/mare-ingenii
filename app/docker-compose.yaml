@@ -1,0 +1,40 @@
+# Mare Ingenii — the app plus its own Qdrant. Everything else (the language model and
+# the embedder) runs wherever you like; by default, on this machine.
+#
+#   cp .env.example .env           # then edit it
+#   docker compose up -d --build
+#   open http://127.0.0.1:8077/
+#
+# The model server and Ollama run on the HOST, reached via host.docker.internal.
+
+services:
+  ingenii:
+    build: .
+    image: ingenii:latest
+    container_name: ingenii
+    restart: unless-stopped
+    depends_on: [qdrant]
+    ports:
+      - "127.0.0.1:8077:8077"     # local only; nothing is exposed to your network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - .env                      # your settings, never baked into the image
+    environment:
+      - INGENII_QDRANT=http://qdrant:6333
+    volumes:
+      # STATE — you edit these by hand and they must outlive the image
+      - ./regions.json:/app/regions.json
+      - ./subentities.json:/app/subentities.json
+      - ./taxonomy.json:/app/taxonomy.json
+      - ./ideas.json:/app/ideas.json            # only used when INGENII_SOURCE=json
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.5
+    container_name: ingenii-qdrant
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+volumes:
+  qdrant_data:

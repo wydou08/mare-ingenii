@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mare Ingenii</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* deep sea: a dark teal water column, nodes glow like plankton, wormholes are warm */
+    --void:#03141a; --panel:rgba(5,30,37,.84); --edge:#17434c;
+    --ink:#d3eceb; --dim:#6f9a9b; --wormhole:#ffb36b;
+    --blue:#58c8ff; --yellow:#ffd166; --red:#ff6b6b;
+    --mono:'Sora',ui-sans-serif,system-ui; --body:'Inter',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;color:var(--ink);
+    background:radial-gradient(ellipse 120% 90% at 50% 38%,#0a3440 0%,#05202a 42%,#03141a 70%,#020b0f 100%);
+    font-family:var(--body);overflow:hidden}
+  #stage{position:fixed;inset:0}
+  canvas{display:block}
+
+  .hud{position:fixed;z-index:10;pointer-events:none}
+  .hud *{pointer-events:auto}
+
+  /* wordmark + search, top-left */
+  /* MAIN UI, left: wordmark, search, and the results list. Bounded ABOVE the
+     legend — that overlap is what made results unreadable. */
+  #topleft{top:22px;left:24px;bottom:208px;width:250px;max-width:76vw;
+    display:flex;flex-direction:column;gap:12px}
+  /* TIMELINE — top centre. Equal-width years; the newest is the right edge and
+     a new year appears on its own as soon as a card carries that date. */
+  #timeline{position:fixed;z-index:20;top:18px;left:50%;transform:translateX(-50%);
+    width:min(620px,60vw);padding:10px 16px 8px;border-radius:10px;
+    background:rgba(4,26,32,.74);border:1px solid var(--edge);backdrop-filter:blur(8px)}
+  #tl-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+  #tl-label{font-family:var(--mono);font-size:11px;letter-spacing:.09em;color:var(--ink)}
+  #tl-count{font-family:var(--mono);font-size:10px;color:var(--dim);margin-left:auto}
+  #tl-reset{font-family:var(--mono);font-size:10px;color:var(--dim);cursor:pointer;
+    border:1px solid var(--edge);border-radius:4px;padding:2px 6px;display:none}
+  #tl-reset:hover{color:var(--ink)}
+  #tl-range{width:100%;-webkit-appearance:none;appearance:none;height:3px;border-radius:2px;
+    background:var(--edge);outline:none;cursor:pointer}
+  #tl-range::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;
+    border-radius:50%;background:var(--blue);border:2px solid #03141a;cursor:grab}
+  #tl-range::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
+    background:var(--blue);border:2px solid #03141a;cursor:grab}
+  #tl-ticks{display:flex;justify-content:space-between;margin-top:4px;
+    font-family:var(--mono);font-size:9px;color:var(--dim)}
+  @media (max-width:720px){#timeline{width:86vw;top:12px}}
+
+  #searchwrap{position:relative;display:block}
+  #search{width:100%;padding-right:30px}
+  #clearsearch{position:absolute;right:9px;top:50%;transform:translateY(-50%);
+    display:none;cursor:pointer;user-select:none;color:var(--dim);
+    font-family:var(--mono);font-size:13px;line-height:1;padding:3px 5px;border-radius:4px}
+  #clearsearch:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+  #openfilters{align-self:flex-start;cursor:pointer;user-select:none;
+    font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--dim);
+    border:1px solid var(--edge);border-radius:6px;padding:5px 9px;background:var(--panel)}
+  #openfilters:hover{color:var(--ink);border-color:var(--wormhole)}
+
+  /* FILTER DRAWER — filters and the job actions only. Slides over the map. */
+  #panel{position:fixed;z-index:25;top:0;left:0;height:100vh;width:290px;max-width:86vw;
+    display:flex;flex-direction:column;gap:10px;padding:22px 22px 20px;
+    background:rgba(3,20,26,.95);backdrop-filter:blur(12px);
+    border-right:1px solid var(--edge);transition:transform .22s ease;
+    transform:translateX(-100%)}
+  #panel.open{transform:translateX(0)}
+  #panel .head{display:flex;align-items:center;gap:8px}
+  #panelscroll{overflow-y:auto;min-height:0;flex:1 1 auto;
+    display:flex;flex-direction:column;gap:2px}
+  #panelscroll::-webkit-scrollbar,#results::-webkit-scrollbar{width:5px}
+  #panelscroll::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}
+  .facet{border-bottom:1px solid rgba(255,255,255,.05);padding-bottom:2px}
+  .facet-row{display:flex;align-items:center;gap:6px;padding:4px 0}
+  .facet-name{flex:1;cursor:pointer;font-size:12.5px;color:var(--dim);
+    padding:3px 6px;border-radius:5px;border:1px solid transparent}
+  .facet-name:hover{color:var(--ink);border-color:var(--edge)}
+  .facet-name.on{color:var(--ink);border-color:var(--wormhole);background:rgba(10,52,60,.6)}
+  .facet-n{font-family:var(--mono);font-size:10px;color:var(--dim);opacity:.7}
+  .facet-exp{cursor:pointer;color:var(--dim);font-family:var(--mono);font-size:11px;
+    width:16px;text-align:center;user-select:none}
+  .facet-exp:hover{color:var(--ink)}
+  .subs{display:none;flex-direction:column;margin:0 0 4px 14px;
+    border-left:1px solid var(--edge);padding-left:8px}
+  .subs.open{display:flex}
+  .brand{line-height:1.1}
+  .mark{font-family:var(--mono);font-weight:600;letter-spacing:.14em;
+    font-size:15px;text-transform:uppercase;color:var(--ink)}
+  .mark .dot{color:var(--wormhole)}
+  .sub{font-family:var(--mono);font-size:10px;letter-spacing:.16em;
+    color:var(--dim);text-transform:uppercase;margin-top:5px}
+  #search{width:230px;background:var(--panel);border:1px solid var(--edge);
+    color:var(--ink);font-family:var(--mono);font-size:12px;letter-spacing:.04em;
+    padding:9px 12px;border-radius:8px;outline:none;backdrop-filter:blur(8px)}
+  #search::placeholder{color:var(--dim)}
+  #search:focus{border-color:var(--wormhole)}
+  #count{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim)}
+  #results{display:flex;flex-direction:column;gap:2px;overflow-y:auto;overflow-x:hidden;
+    flex:1 1 auto;min-height:0;width:100%;padding-right:6px}
+  #results::-webkit-scrollbar{width:5px}
+  #results::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}
+  /* flex:0 0 auto matters: inside a flex column the rows would otherwise be
+     squashed to fit the container and paint on top of each other. */
+  .result{flex:0 0 auto;display:block;font-family:var(--body);font-size:12px;
+    line-height:1.35;color:var(--dim);cursor:pointer;
+    padding:6px 9px;border-radius:6px;border:1px solid transparent;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .result:hover{color:var(--ink);border-color:var(--edge);background:rgba(10,52,60,.6)}
+  .result .rdot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:8px;vertical-align:middle}
+
+  /* legend, bottom-left */
+  #legend{bottom:20px;left:24px;display:flex;flex-direction:column;gap:9px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+  #legend .row{display:flex;align-items:center;gap:9px;color:var(--dim)}
+  #legend .swatch{width:9px;height:9px;border-radius:50%}
+  #legend .line{width:16px;height:2px;border-radius:2px}
+  .toggle{cursor:pointer;user-select:none;color:var(--dim);
+    border:1px solid var(--edge);border-radius:6px;padding:5px 9px;background:var(--panel)}
+  .toggle.on{color:var(--ink);border-color:var(--wormhole)}
+  #savebar{margin-top:4px}
+  #save{cursor:pointer;color:var(--yellow);border:1px solid rgba(255,207,90,.4);
+    border-radius:6px;padding:5px 10px;background:var(--panel);font-family:var(--mono);
+    font-size:11px;letter-spacing:.06em;display:none}
+
+  /* hint, bottom-center */
+  #hint{bottom:22px;left:50%;transform:translateX(-50%);font-family:var(--mono);
+    font-size:10.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;opacity:.7}
+
+  /* detail panel, right */
+  #detail{position:fixed;z-index:20;top:0;right:0;height:100%;width:380px;max-width:88vw;
+    background:var(--panel);backdrop-filter:blur(14px);border-left:1px solid var(--edge);
+    transform:translateX(102%);transition:transform .32s cubic-bezier(.4,0,.1,1);
+    padding:26px 26px 30px;overflow-y:auto}
+  #detail.open{transform:translateX(0)}
+  #detail .close{position:absolute;top:18px;right:20px;cursor:pointer;color:var(--dim);
+    font-family:var(--mono);font-size:16px;line-height:1}
+  #detail .close:hover{color:var(--ink)}
+  #d-kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+  #d-title{font-family:var(--mono);font-weight:600;font-size:20px;line-height:1.25;
+    margin:0 0 14px;padding-left:12px;border-left:2px solid var(--blue)}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .chip{font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;color:var(--dim);
+    border:1px solid var(--edge);border-radius:20px;padding:4px 10px}
+  .chip.path{color:var(--ink)}
+  .chip.worm{color:var(--wormhole);border-color:rgba(255,179,107,.4)}
+  #d-summary{font-size:14px;line-height:1.6;color:var(--ink);margin:0 0 18px}
+  [contenteditable="true"]{outline:1px solid var(--wormhole);outline-offset:4px;border-radius:3px}
+  .section-label{font-family:var(--mono);font-size:10px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--dim);margin:0 0 8px}
+  #d-links a{display:block;font-size:12.5px;color:var(--blue);text-decoration:none;
+    margin-bottom:6px;word-break:break-all}
+  #d-links a:hover{text-decoration:underline}
+  .block{margin-bottom:18px}
+  #d-actions{display:flex;gap:8px;margin-top:22px;border-top:1px solid var(--edge);padding-top:18px}
+  .btn{cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+    padding:7px 14px;border-radius:6px;border:1px solid var(--edge);background:transparent;color:var(--dim)}
+  .btn:hover{color:var(--ink);border-color:var(--dim)}
+  .btn.primary{color:var(--wormhole);border-color:rgba(255,179,107,.45)}
+  .btn.danger{color:var(--red);border-color:rgba(255,107,107,.35)}
+  .btn.danger:hover{background:rgba(255,107,107,.1)}
+  @media (max-width:560px){#topleft{width:64vw;bottom:236px}#panel{width:82vw}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="timeline">
+  <div id="tl-head">
+    <span id="tl-label">all years</span>
+    <span id="tl-reset" title="show every year">reset</span>
+    <span id="tl-count"></span>
+  </div>
+  <input id="tl-range" type="range" min="0" max="1" step="1" value="1">
+  <div id="tl-ticks"></div>
+</div>
+
+<div class="hud" id="topleft">
+  <div class="brand">
+    <div class="mark">Mare<span class="dot">·</span>Ingenii</div>
+    <div class="sub">the sea of cleverness</div>
+  </div>
+  <span id="openfilters" title="filters and actions">☰ filters</span>
+  <div id="searchwrap">
+    <input id="search" placeholder="search ideas…" autocomplete="off" spellcheck="false">
+    <span id="clearsearch" title="clear search (Esc)">✕</span>
+  </div>
+  <div id="count"></div>
+  <div id="results"></div>
+</div>
+
+<div class="hud" id="panel">
+  <div class="head">
+    <span class="section-label" style="flex:1;margin:0">filters</span>
+    <span id="closefilters" style="cursor:pointer;color:var(--dim);font-family:var(--mono);
+      font-size:16px;padding:2px 6px" title="hide">‹</span>
+  </div>
+  <div id="panelscroll"><div id="regionchips"></div></div>
+  <div class="row" id="job-actions" style="margin-top:6px;display:none">
+    <span class="toggle" id="b-refresh" title="Fetch new email. Nothing already placed moves.">refresh</span>
+    <span class="toggle" id="b-refit" title="Recompute the whole layout from scratch. Every card may move.">re-fit</span>
+    <span class="toggle" id="b-more" title="Rarely needed">···</span>
+  </div>
+  <div class="row" id="job-actions-more" style="margin-top:4px;display:none">
+    <span class="toggle" id="b-repair" title="Housekeeping: recompute colours, place anything unplaced, rescue orphans">tidy up</span>
+    <span class="toggle" id="b-reextract" title="One-off: fetch sources for cards that only ever had a subject line">re-extract</span>
+  </div>
+</div>
+
+<div class="hud" id="legend">
+  <div id="lg-region" class="row"><span class="swatch" style="background:conic-gradient(#5ee6ff,#7cf2a8,#ffd166,#ff7ab8,#a796ff,#5ee6ff)"></span>colour = region (see filters)</div>
+  <div id="lg-status" style="display:none;flex-direction:column;gap:9px">
+  <div class="row"><span class="swatch" style="background:var(--blue)"></span>unvisited</div>
+  <div class="row"><span class="swatch" style="background:var(--yellow)"></span>used</div>
+  <div class="row"><span class="swatch" style="background:#ff6b6b"></span>fetch failed</div>
+  <div class="row"><span class="swatch" style="background:#ff9d4d"></span>can't be fetched</div>
+  <div class="row"><span class="swatch" style="background:#b98cff"></span>no home yet</div>
+  </div>
+  <div class="row"><span class="line" style="background:var(--wormhole)"></span>wormhole</div>
+  <div class="row" style="margin-top:4px">
+    <span class="toggle on" id="t-edges">edges</span>
+    <span class="toggle on" id="t-spin">spin</span>
+    <span class="toggle on" id="t-axes">axes</span>
+    <span class="toggle" id="t-color" title="Switch node colours between regions and attention status">status</span>
+  </div>
+  <div id="savebar"><span id="save">⇩ download edits</span></div>
+</div>
+
+<div class="hud" id="hint">drag&nbsp;rotate&nbsp;·&nbsp;scroll&nbsp;zoom&nbsp;·&nbsp;right-drag&nbsp;pan&nbsp;·&nbsp;click&nbsp;a&nbsp;card</div>
+
+<div id="joblog" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+     width:min(680px,88vw);background:#052028;border:1px solid var(--edge);border-radius:10px;
+     padding:20px 22px;z-index:50;box-shadow:0 20px 60px rgba(0,0,0,.6)">
+  <p class="section-label" id="job-title">working</p>
+  <pre id="job-lines" style="font-family:var(--mono);font-size:11.5px;line-height:1.6;color:var(--dim);
+       margin:0;max-height:46vh;overflow:auto;white-space:pre-wrap"></pre>
+  <div id="job-confirm" style="display:none;gap:8px;margin-top:16px"></div>
+  <div style="display:flex;gap:8px;margin-top:16px">
+    <span class="btn" id="job-close">close</span>
+    <span class="btn primary" id="job-reload" style="display:none">reload map</span>
+  </div>
+</div>
+<aside id="detail">
+  <span class="close" id="d-close">✕</span>
+  <div id="d-kicker"></div>
+  <h2 id="d-title"></h2>
+  <div class="meta" id="d-meta"></div>
+  <p id="d-summary"></p>
+  <div id="d-attention" style="display:none;margin:14px 0 4px;padding:10px 12px;
+       border-left:3px solid var(--red);background:rgba(255,107,107,.07);border-radius:4px">
+    <div id="d-attention-what" style="font-weight:600;font-size:12.5px;margin-bottom:4px"></div>
+    <div id="d-attention-how" style="font-size:12px;color:var(--dim);line-height:1.55"></div>
+  </div>
+  <div id="d-fix" style="display:none;margin:16px 0">
+    <p class="section-label">paste the content you fetched yourself</p>
+    <textarea id="d-fix-body" rows="10" style="width:100%;background:#052028;color:var(--ink);
+      border:1px solid var(--edge);border-radius:6px;padding:10px;font:13px/1.55 inherit;
+      resize:vertical"></textarea>
+    <p class="section-label" style="margin-top:12px">links (one per line — clear to remove)</p>
+    <textarea id="d-fix-urls" rows="2" style="width:100%;background:#052028;color:var(--dim);
+      border:1px solid var(--edge);border-radius:6px;padding:10px;
+      font:11.5px/1.5 var(--mono);resize:vertical"></textarea>
+  </div>
+  <div class="block" id="d-body-block"
+       style="display:none;border-top:1px solid var(--edge);padding-top:18px;margin-top:22px">
+    <p class="section-label">your words</p>
+    <p id="d-body-title" style="font-weight:600;color:#cdf3ee;margin:0 0 12px;font-size:14.5px"></p>
+    <p id="d-body"></p>
+  </div>
+  <div class="block" id="d-touch-block" style="display:none">
+    <p class="section-label">reaches toward</p>
+    <div class="meta" id="d-touches"></div>
+  </div>
+  <div class="block" id="d-links-block" style="display:none">
+    <p class="section-label">sources</p>
+    <div id="d-links"></div>
+  </div>
+  <div id="d-actions"></div>
+</aside>
+
+<script>/*__DATA__*/</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(async function(){
+  const API = window.INGENII_API;          // a string ('' or URL) only in LIVE mode
+  const LIVE = (typeof API === 'string');
+  let DATA;
+  if(LIVE){
+    try{ DATA = await fetch((API||'')+'/layout').then(r=>{if(!r.ok)throw 0;return r.json();}); }
+    catch(e){ document.getElementById('stage').innerHTML =
+      '<div style="color:#d3eceb;font-family:monospace;padding:48px;max-width:560px;line-height:1.6">'+
+      'Could not reach the Mare Ingenii API. Start the backend with '+
+      '<code>uvicorn backend.app:app</code> and open the URL it prints.</div>'; return; }
+  } else {
+    DATA = window.INGENII_DATA || {cards:[],edges:[]};
+  }
+  const STATUS = {blue:'#5aa9ff', yellow:'#ffcf5a', red:'#ff6b6b',
+                  orange:'#ff9d4d', purple:'#b98cff'};
+  // What each attention colour MEANS and what you'd do about it. Mirrors
+  // schema.ATTENTION — a colour that doesn't tell you the next action is noise.
+  const ATTENTION = {
+    red:    ['fetch failed', "the link is dead, paywalled, or blocking us — fix the URL, or re-send the email with the text pasted in"],
+    orange: ["can't be fetched", "this kind of link can't be read automatically — re-send the email with the text pasted in"],
+    purple: ['no home yet', 'no usable entities, so nothing placed it in a region. Editing the text here will NOT re-place it — placement comes from entities, so it needs the orphan rescue pass.'],
+  };
+  // Colour = region by default (the map's continents); the legend toggle switches to
+  // the attention colours (status) used for maintenance.
+  const REGION_COL = {'ai-and-ml':'#5ee6ff','hardware-and-iot':'#7cf2a8','software-and-devops':'#4aa8ff',
+    'science-and-physics':'#a796ff','home-and-living':'#ffd166','creative-arts':'#ff7ab8',
+    'business-and-finance':'#c6e86b','people-and-society':'#ff9f6e','food-and-culture':'#ffbf5e',
+    'games-and-play':'#e589ff','health-and-body':'#5fe0c0','travel-and-outdoors':'#9fdcff','meta':'#ffffff'};
+  const regionCol = r => REGION_COL[r] || ('hsl(' + ([...String(r||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,7)) + ',75%,68%)');
+  let colorMode = 'region';
+  const nodeCol = c => colorMode==='region' && !c.pinned_origin ? regionCol(c.region) : (STATUS[c.status]||STATUS.blue);
+  const WORM = '#ffb36b', DIMEDGE = '#1f5560';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const D = id => document.getElementById(id);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x05202a, 0.0040);
+  const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 3000);
+  camera.position.set(70, 46, 150);
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth, innerHeight);
+  D('stage').appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.rotateSpeed = 0.55; controls.panSpeed = 0.6;
+  controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.35;
+
+  // starfield
+  (function(){
+    const g=new THREE.BufferGeometry(), n=1400, p=new Float32Array(n*3);
+    for(let i=0;i<n*3;i++) p[i]=(Math.random()-0.5)*1600;
+    g.setAttribute('position', new THREE.BufferAttribute(p,3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({color:0x2a7f86,size:0.9,transparent:true,opacity:.45})));
+  })();
+
+  // faint 3-axis crosshairs through the origin, so (0,0,0) is findable
+  const AX = 70;
+  const axisGroup = new THREE.Group();
+  [['x',[1,0,0],0x4fb7c0],['y',[0,1,0],0x7cf2a8],['z',[0,0,1],0xffb36b]].forEach(([_,d,col])=>{
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(
+      [-d[0]*AX,-d[1]*AX,-d[2]*AX, d[0]*AX,d[1]*AX,d[2]*AX]),3));
+    axisGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial(
+      {color:col, transparent:true, opacity:0.12, depthWrite:false})));
+  });
+  scene.add(axisGroup);
+
+  // glow texture
+  const GLOW = (function(){
+    const s=128,c=document.createElement('canvas');c.width=c.height=s;
+    const x=c.getContext('2d'),g=x.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+    g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.12,'rgba(255,255,255,.95)');
+    g.addColorStop(.22,'rgba(255,255,255,.45)');g.addColorStop(.55,'rgba(255,255,255,.12)');
+    g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g;x.fillRect(0,0,s,s);return new THREE.CanvasTexture(c);
+  })();
+
+  // node sizing — smaller nodes read as points, not blobs, in a dense field
+  const NODE_BASE = 3.0, NODE_ORIGIN = 6.5, HOVER_GROW = 1.6;
+  // Sprites shrink with distance, so zoomed out they fall below a pixel and the
+  // additive glow fades to nothing. We counter-scale by camera distance (clamped)
+  // so a card stays visible from across the cloud.
+  let DIST_REF = 0, ZOOM_MIN = 1, ZOOM_MAX = 5.0;
+  function zoomFactor(){
+    if(!DIST_REF) return 1;
+    const d = camera.position.distanceTo(controls.target);
+    return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, d / DIST_REF));
+  }
+  const pos = {};               // id -> Vector3
+  const nodes = [];             // sprites
+  let originNode = null;
+  function makeNode(card){
+    const v = new THREE.Vector3(card.x||0, card.y||0, card.z||0);
+    pos[card.id] = v;
+    const col = new THREE.Color(nodeCol(card));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW, color:col,
+      transparent:true, blending:THREE.AdditiveBlending, depthWrite:false}));
+    sp.position.copy(v);
+    const base = card.pinned_origin ? NODE_ORIGIN : NODE_BASE;
+    sp.scale.set(base, base, 1);
+    sp.userData = {card, base, col};
+    nodes.push(sp); scene.add(sp);
+    if(card.pinned_origin) originNode = sp;
+  }
+  DATA.cards.forEach(makeNode);
+
+  // edges (rebuildable — delete removes a card's edges)
+  let normalEdges, wormEdges;
+  function edgeLines(cross){
+    const pts=[], c=new THREE.Color(cross?WORM:DIMEDGE);
+    DATA.edges.forEach(e=>{
+      if(!!e.cross_region!==cross) return;
+      const a=pos[e.a], b=pos[e.b]; if(!a||!b) return;
+      pts.push(a.x,a.y,a.z, b.x,b.y,b.z);
+    });
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts),3));
+    return new THREE.LineSegments(g, new THREE.LineBasicMaterial({color:c,
+      transparent:true, opacity:cross?0.5:0.16, blending:THREE.AdditiveBlending, depthWrite:false}));
+  }
+  function buildEdges(){
+    if(normalEdges){scene.remove(normalEdges);normalEdges.geometry.dispose();}
+    if(wormEdges){scene.remove(wormEdges);wormEdges.geometry.dispose();}
+    normalEdges=edgeLines(false); wormEdges=edgeLines(true);
+    normalEdges.visible=wormEdges.visible=edgesOn;
+    scene.add(normalEdges); scene.add(wormEdges);
+  }
+  let edgesOn=true;
+
+  // region labels — drawn per-character so nothing clips
+  let labels=[];
+  function labelSprite(text, small){
+    const t=text.toUpperCase(), f=small?26:34, spacing=small?4:6, pad=small?16:22;
+    const c=document.createElement('canvas'); let x=c.getContext('2d');
+    x.font=`500 ${f}px 'Sora',sans-serif`;
+    let w=0; for(const ch of t) w+=x.measureText(ch).width+spacing;
+    c.width=Math.ceil(w+pad*2); c.height=f+pad*2;
+    x=c.getContext('2d'); x.font=`500 ${f}px 'Sora',sans-serif`;
+    x.fillStyle = small ? 'rgba(255,196,145,.95)' : 'rgba(170,225,220,.9)';
+    x.textBaseline='middle';
+    let cx=pad; const cy=c.height/2;
+    for(const ch of t){ x.fillText(ch,cx,cy); cx+=x.measureText(ch).width+spacing; }
+    const tex=new THREE.CanvasTexture(c);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,
+      opacity:small?.75:.55,depthWrite:false,depthTest:false}));
+    const h = small ? 4.6 : 7;
+    sp.scale.set(c.width/c.height*h, h, 1); return sp;
+  }
+  // Region labels always; SUB-ENTITY labels only for the region you are focused
+  // on. Showing all of them at once would be ~30 overlapping words — the map
+  // reveals its next level of detail when you ask for it, not before.
+  function buildLabels(focusRegion){
+    labels.forEach(l=>scene.remove(l)); labels=[];
+    const byRegion={}, bySub={};
+    DATA.cards.forEach(c=>{
+      const p=pos[c.id]; if(!p) return;
+      (byRegion[c.region]=byRegion[c.region]||[]).push(p);
+      const hp=c.home_path||'';
+      if(focusRegion && hp.startsWith(focusRegion+'/'))
+        (bySub[hp]=bySub[hp]||[]).push(p);
+    });
+    const place=(text,vs,small,lift)=>{
+      if(!vs.length) return;
+      const ctr=vs.reduce((a,v)=>a.add(v.clone()),new THREE.Vector3()).multiplyScalar(1/vs.length);
+      const lab=labelSprite(text,small);
+      lab.position.copy(ctr).add(new THREE.Vector3(0,lift,0));
+      labels.push(lab); scene.add(lab);
+    };
+    Object.entries(byRegion).forEach(([r,vs])=>{
+      if(r==='unplaced') return;
+      // dim the other regions' labels while one is focused
+      place(r, vs, false, 6);
+      if(focusRegion && r!==focusRegion) labels[labels.length-1].material.opacity=.14;
+    });
+    Object.entries(bySub).forEach(([path,vs])=>
+      place(path.split('/')[1], vs, true, 3));
+  }
+  let labelFocus = null;
+  buildEdges(); buildLabels(null);
+  DIST_REF = camera.position.distanceTo(controls.target);
+
+  // picking
+  const ray=new THREE.Raycaster(), mouse=new THREE.Vector2(); let hovered=null;
+  function pick(ev){
+    const r=renderer.domElement.getBoundingClientRect();
+    mouse.x=((ev.clientX-r.left)/r.width)*2-1;
+    mouse.y=-((ev.clientY-r.top)/r.height)*2+1;
+    ray.setFromCamera(mouse,camera);
+    return ray.intersectObjects(nodes,false)[0];
+  }
+  // A drag is not a click. Without this, releasing the mouse after an orbit or a
+  // pan opens whatever card happens to be under the cursor. We remember where the
+  // press started and only treat it as a click if the pointer barely moved.
+  let dragging=false, downAt=null, DRAG_SLOP=5;
+  renderer.domElement.addEventListener('pointerdown',ev=>{
+    dragging=true; downAt={x:ev.clientX,y:ev.clientY};
+    if(hovered){hovered.scale.setScalar(hovered.userData.base*zoomFactor()); hovered=null;}
+  });
+  renderer.domElement.addEventListener('pointerup',ev=>{
+    dragging=false;
+    if(!downAt) return;
+    const moved=Math.hypot(ev.clientX-downAt.x, ev.clientY-downAt.y);
+    downAt=null;
+    if(moved>DRAG_SLOP) return;                 // that was a drag — ignore it
+    const h=pick(ev); if(h) openCard(h.object.userData.card);
+  });
+  // Hover raycasts against every node, so doing it mid-drag is both expensive and
+  // visually noisy (sprites popping in and out of hover scale = the "flash").
+  renderer.domElement.addEventListener('pointermove',ev=>{
+    if(dragging) return;
+    const sp=(pick(ev)||{}).object;
+    if(hovered&&hovered!==sp) hovered.scale.setScalar(hovered.userData.base*zoomFactor());
+    if(sp){sp.scale.setScalar(sp.userData.base*HOVER_GROW*zoomFactor());document.body.style.cursor='pointer';hovered=sp;}
+    else{document.body.style.cursor='default';hovered=null;}
+  });
+  renderer.domElement.addEventListener('pointerleave',()=>{
+    dragging=false; downAt=null;
+    if(hovered){hovered.scale.setScalar(hovered.userData.base*zoomFactor()); hovered=null;}
+  });
+
+  // focus animation
+  let focusing=null;
+  function focusOn(v){
+    const dir=camera.position.clone().sub(controls.target).normalize();
+    focusing={t:0, from:controls.target.clone(), to:v.clone(),
+      camFrom:camera.position.clone(), camTo:v.clone().add(dir.multiplyScalar(46))};
+  }
+
+  // ---- edits: session patch + download ----
+  const patch={edited:{}, deleted:[]};
+  function markDirty(){ D('save').style.display = (Object.keys(patch.edited).length||patch.deleted.length)?'inline-block':'none'; }
+  D('save').onclick=()=>{
+    const blob=new Blob([JSON.stringify(patch,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download='ingenii_edits.json'; a.click(); URL.revokeObjectURL(a.href);
+  };
+
+  // "used" is the one status YOU set. Everything else is derived, so this is the
+  // only colour that is a statement about your own working, not about the data.
+  async function toggleUsed(card){
+    const next = !card.used;
+    if(LIVE){
+      try{
+        const r = await fetch((API||'')+'/cards/'+card.id,{method:'PATCH',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({used:next})});
+        const updated = await r.json();
+        card.used = updated.used; card.status = updated.status;
+      }catch(e){ alert('could not save: '+e); return; }
+    } else {
+      card.used = next;
+      card.status = next ? 'yellow' : 'blue';
+      patch.edited[card.id]={...(patch.edited[card.id]||{}), used:next}; markDirty();
+    }
+    const sp = nodes.find(n=>n.userData.card.id===card.id);
+    if(sp) sp.material.color.set(nodeCol(card));
+    applySearch(); openCard(card);
+  }
+
+  function openFix(card){
+    const box=D('d-fix'), ta=D('d-fix-body'), ub=D('d-fix-urls');
+    box.style.display='';
+    ta.value = card.body_text || '';
+    ub.value = (card.urls||[]).join('\n');
+    D('d-actions').innerHTML='';
+    D('d-actions').appendChild(btn('Save fix','primary',()=>saveFix(card)));
+    D('d-actions').appendChild(btn('Cancel','',()=>{ box.style.display='none'; openCard(card); }));
+    ta.focus();
+  }
+
+  async function saveFix(card){
+    const body=D('d-fix-body').value.trim();
+    const urls=D('d-fix-urls').value.split('\n').map(u=>u.trim()).filter(Boolean);
+    if(!LIVE){ alert('Fixing needs the live backend.'); return; }
+    const b=D('d-actions'); b.innerHTML=''; b.appendChild(btn('working ...','',()=>{}));
+    try{
+      const r=await fetch((API||'')+'/cards/'+card.id+'/resolve',{method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({body_text:body, urls:urls})});
+      const u=await r.json();
+      Object.assign(card, u);
+      const sp=nodes.find(n=>n.userData.card.id===card.id);
+      if(sp) sp.material.color.set(nodeCol(card));
+      D('d-fix').style.display='none';
+      applySearch(); openCard(card);
+    }catch(e){ alert('could not save: '+e); openCard(card); }
+  }
+
+  async function deleteCard(card){
+    if(card.pinned_origin) return;
+    if(LIVE){ try{ await fetch((API||'')+'/cards/'+card.id,{method:'DELETE'}); }
+      catch(e){ alert('Delete failed — backend unreachable'); return; } }
+    else { patch.deleted.push(card.id); delete patch.edited[card.id]; markDirty(); }
+    const sp=nodes.find(n=>n.userData.card.id===card.id);
+    if(sp){scene.remove(sp); nodes.splice(nodes.indexOf(sp),1);}
+    DATA.cards=DATA.cards.filter(c=>c.id!==card.id);
+    DATA.edges=DATA.edges.filter(e=>e.a!==card.id&&e.b!==card.id);
+    delete pos[card.id];
+    buildEdges(); buildLabels(labelFocus); applySearch();
+    D('detail').classList.remove('open');
+  }
+  async function saveEdit(card){
+    const nt=D('d-title').textContent.trim(), ns=D('d-summary').textContent.trim();
+    if(LIVE){ try{ await fetch((API||'')+'/cards/'+card.id,{method:'PATCH',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({title:nt,summary:ns})}); }
+      catch(e){ alert('Save failed — backend unreachable'); return; } }
+    else { patch.edited[card.id]={title:nt, summary:ns}; markDirty(); }
+    card.title=nt; card.summary=ns;
+    D('d-title').contentEditable='false'; D('d-summary').contentEditable='false';
+    applySearch(); openCard(card);
+  }
+
+  // ---- detail panel ----
+  function chip(txt,cls){const s=document.createElement('span');s.className='chip'+(cls?' '+cls:'');s.textContent=txt;return s;}
+  function btn(txt,cls,fn){const b=document.createElement('button');b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.onclick=fn;return b;}
+  let editing=null;
+  function openCard(card){
+    editing=null;
+    { const fx=D('d-fix'); if(fx) fx.style.display='none'; }
+    controls.autoRotate=false; setToggle(D('t-spin'),false);
+    focusOn(pos[card.id]);
+    D('d-kicker').textContent = card.pinned_origin ? 'origin · '+(card.home_path||'meta')
+      : (card.placement||'card')+' · '+(card.region||'');
+    const title=D('d-title'); title.textContent=card.title||'(untitled)';
+    title.contentEditable='false';
+    title.style.borderColor = STATUS[card.status]||STATUS.blue;
+    // Why this card is flagged, and what YOU would do about it.
+    const att=ATTENTION[card.status], ab=D('d-attention');
+    if(att){
+      ab.style.display='';
+      ab.style.borderLeftColor=STATUS[card.status];
+      ab.style.background='rgba(255,255,255,.04)';
+      D('d-attention-what').textContent=att[0];
+      D('d-attention-what').style.color=STATUS[card.status];
+      D('d-attention-how').textContent=att[1];
+    } else ab.style.display='none';
+    const meta=D('d-meta'); meta.innerHTML='';
+    if(card.kind) meta.appendChild(chip(card.kind));
+    (card.home_path?[card.home_path]:(card.entity_paths||[])).forEach(p=>meta.appendChild(chip(p,'path')));
+    if(card.date) meta.appendChild(chip(card.date+(card.date_precision&&card.date_precision!=='day'?'~':'')));
+    const sum=D('d-summary'); sum.textContent=card.summary||'—'; sum.contentEditable='false';
+    // Your original email text is never overwritten — the summary is an extra
+    // field beside it. Shown here verbatim.
+    const bb=D('d-body-block'), bd=D('d-body'), bt=D('d-body-title');
+    const raw=(card.body_text||'').trim();
+    const yourTitle=(card.title_original||'').trim();
+    // Your subject line, verbatim. The model's title is the card headline above;
+    // this is what YOU called it. Shown whenever it differs from the headline.
+    bt.textContent = (yourTitle && yourTitle!==(card.title||'').trim()) ? yourTitle : '';
+    bt.style.display = bt.textContent ? '' : 'none';
+    const showBody = raw && raw!==(card.summary||'').trim();
+    bd.textContent = showBody ? raw : '';
+    bd.style.display = showBody ? '' : 'none';
+    bb.style.display = (bt.textContent || showBody) ? '' : 'none';
+    const tb=D('d-touch-block'), tt=D('d-touches'); tt.innerHTML='';
+    const touches=card.touches||[];
+    if(touches.length){tb.style.display='';touches.forEach(t=>tt.appendChild(chip(t,'worm')));} else tb.style.display='none';
+    const lb=D('d-links-block'), ll=D('d-links'); ll.innerHTML='';
+    const urls=card.urls||[];
+    if(urls.length){lb.style.display='';urls.forEach(u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=u;ll.appendChild(a);});} else lb.style.display='none';
+    // actions
+    const act=D('d-actions'); act.innerHTML='';
+    act.appendChild(btn('Edit','', ()=>{
+      D('d-title').contentEditable='true'; D('d-summary').contentEditable='true';
+      D('d-title').focus();
+      act.innerHTML='';
+      act.appendChild(btn('Save','primary',()=>saveEdit(card)));
+      act.appendChild(btn('Cancel','',()=>openCard(card)));
+    }));
+    // A flagged card can NEVER be cleared by editing the title or summary — the
+    // colour comes from fetch_status and placement. "Fix" is the action that
+    // actually closes it: paste the content you fetched yourself, correct or
+    // remove the link, and Mare Ingenii re-derives entities and a region from it.
+    if(ATTENTION[card.status] && !card.pinned_origin)
+      act.appendChild(btn('Fix this','primary',()=>openFix(card)));
+    if(!card.pinned_origin){
+      act.appendChild(btn(card.used?'Mark unused':'Mark used','',()=>toggleUsed(card)));
+      act.appendChild(btn('Delete','danger',()=>{
+        // NOT confirm(): browsers let you permanently suppress dialogs, after
+        // which it silently returns false and the button looks broken.
+        act.innerHTML='';
+        const warn=document.createElement('span');
+        warn.textContent='Delete this card?';
+        warn.style.cssText='color:var(--red);font-size:12.5px;margin-right:6px;align-self:center';
+        act.appendChild(warn);
+        act.appendChild(btn('Yes, delete','danger',()=>deleteCard(card)));
+        act.appendChild(btn('Cancel','',()=>openCard(card)));
+      }));
+    }
+    D('detail').classList.add('open');
+  }
+  D('d-close').onclick=()=>D('detail').classList.remove('open');
+
+  // ---- background jobs (LIVE only) -------------------------------------
+  // Refresh and Re-Fit take minutes, so they run as server-side jobs and we poll
+  // for their log lines. The same lines you'd see in the terminal.
+  if(LIVE){                            // buttons only exist with a backend behind them
+    const acts=D('job-actions'), box=D('joblog'), lines=D('job-lines'),
+          jtitle=D('job-title'), jclose=D('job-close'), jreload=D('job-reload');
+    acts.style.display='';
+    let poll=null;
+    // Colour the log by what a line MEANS, not by where it came from. The job
+    // log is plain text on the wire; classification happens here so the backend
+    // stays a normal CLI you can also read in a terminal.
+    const JOB_STYLES=[
+      [/^(traceback|\s*file "|\s*raise |systemexit|error|.*unreachable|.*refusing|.*failed)/i, 'var(--red)', 600],
+      [/(^added |^wrote |^re-fitted |done cleanly|^nothing new|(?<!un)assigned \(|card #0 pinned)/i, '#7ddc9a', 600],
+      [/(^\s*skipped |already in the store|not saved|will retry|orphan|misc)/i, '#e8c46a', 400],
+      [/(^\s*new:|^\s*\+ )/i, 'var(--blue)', 400],
+      [/^\s*\[\d+\/\d+\]|^\s*\d+\/\d+$/, 'var(--ink)', 400],
+      [/(^\s*store knows|^\s*\d+ message|^\s*\d+ NEW|^\s*downloading|^\s*projecting|^\s*writing|^\s*reading)/i, 'var(--ink)', 400],
+    ];
+    const styleFor=line=>{
+      for(const [re,color,weight] of JOB_STYLES) if(re.test(line)) return [color,weight];
+      return ['var(--dim)',400];
+    };
+    const render=j=>{
+      const log=(j.log||[]);
+      lines.textContent='';
+      if(!log.length){ lines.textContent='  starting ...'; }
+      log.forEach(line=>{
+        const [color,weight]=styleFor(line);
+        const el=document.createElement('div');
+        el.textContent=line; el.style.color=color; el.style.fontWeight=weight;
+        lines.appendChild(el);
+      });
+      lines.scrollTop=lines.scrollHeight;
+      const dot={running:'◍',done:'●',error:'●'}[j.state]||'·';
+      jtitle.textContent=dot+'  '+j.kind+' · '+j.state;
+      jtitle.style.color=j.state==='error'?'var(--red)':(j.state==='done'?'#7ddc9a':'var(--dim)');
+      if(j.state==='done'||j.state==='error'){
+        clearInterval(poll); poll=null;
+        if(j.error){
+          const el=document.createElement('div');
+          el.textContent='\n'+j.error; el.style.color='var(--red)'; el.style.fontWeight=600;
+          lines.appendChild(el);
+        }
+        jreload.style.display=(j.state==='done')?'':'none';
+      }
+    };
+    const watch=id=>{
+      poll=setInterval(async()=>{
+        try{ render(await (await fetch((API||'')+'/jobs/'+id)).json()); }
+        catch(e){ clearInterval(poll); poll=null; }
+      },1200);
+    };
+    const run=async kind=>{
+      box.style.display=''; lines.textContent='  starting ...';
+      jreload.style.display='none'; jtitle.textContent=kind+' · running';
+      const j=await (await fetch((API||'')+'/'+kind,{method:'POST'})).json();
+      if(j.error==='busy'){ jtitle.textContent='already running'; watch(j.job.id); return; }
+      watch(j.id);
+    };
+    D('b-refresh').onclick=()=>run('refresh');
+    {
+    const panel=D('panel');
+    D('openfilters').onclick=()=>panel.classList.add('open');
+    D('closefilters').onclick=()=>panel.classList.remove('open');
+    addEventListener('keydown',e=>{ if(e.key==='Escape') panel.classList.remove('open'); });
+  }
+
+  D('b-more').onclick=()=>{
+      const m=D('job-actions-more');
+      m.style.display = m.style.display==='none' ? '' : 'none';
+      D('b-more').classList.toggle('on');
+    };
+    D('b-repair').onclick=()=>run('repair');
+    D('b-reextract').onclick=()=>askThenRun('re-extract',
+      'Re-extract fetches sources and REPLACES those cards.\nCards you edited by hand are skipped.\nThis takes a long time (hours for a full backlog).');
+    // NOT confirm(): browsers let you permanently suppress dialogs for a page,
+    // after which confirm() silently returns false and the button looks dead.
+    const askThenRun=(kind,msg)=>{
+      const box=D('joblog'), lines=D('job-lines'), jt=D('job-title');
+      box.style.display=''; jreload.style.display='none';
+      jt.textContent='confirm'; jt.style.color='var(--dim)';
+      lines.textContent=msg;
+      const bar=D('job-confirm'); bar.style.display='flex'; bar.innerHTML='';
+      const go=document.createElement('span'); go.className='btn primary'; go.textContent='Yes, run it';
+      go.onclick=()=>{ bar.style.display='none'; run(kind); };
+      const no=document.createElement('span'); no.className='btn'; no.textContent='Cancel';
+      no.onclick=()=>{ bar.style.display='none'; box.style.display='none'; };
+      bar.append(go,no);
+    };
+    D('b-refit').onclick=()=>askThenRun('refit',
+      'Re-Fit recomputes the whole layout from the stored vectors.\nEvery card may move. Nothing is deleted.');
+    jclose.onclick=()=>{ box.style.display='none'; };
+    jreload.onclick=()=>location.reload();
+  }
+
+  // ---- region focus ----------------------------------------------------
+  // Click a region to isolate it; click again (or "all") to bring the map back.
+  // Isolation reuses the same dimming path as search, so the two compose.
+  let activeRegion=null;
+  (function buildFacets(){
+    const box=D('regionchips'); if(!box) return;
+
+    // Group by top-level region, then by sub-entity. A card's path may be
+    // "software-and-devops" or "software-and-devops/self-hosting"; the second
+    // segment (when present) is the sub-entity we let you drill into.
+    const tree={};
+    DATA.cards.forEach(c=>{
+      const paths = (c.entity_paths && c.entity_paths.length)
+        ? c.entity_paths : [c.home_path || c.region || ''];
+      const seen=new Set();
+      paths.forEach(p=>{
+        if(!p) return;
+        const [top, sub] = p.split('/');
+        if(!top || seen.has(p)) return;
+        seen.add(p);
+        tree[top] = tree[top] || {n:0, subs:{}};
+        if(!seen.has(top+'#counted')){ seen.add(top+'#counted'); tree[top].n++; }
+        if(sub) tree[top].subs[sub] = (tree[top].subs[sub]||0)+1;
+      });
+    });
+
+    const setActive=(el)=>{
+      box.querySelectorAll('.facet-name').forEach(t=>t.classList.remove('on'));
+      if(el) el.classList.add('on');
+      applySearch();
+    };
+
+    const mkRow=(label, count, onClick, expandable)=>{
+      const row=document.createElement('div'); row.className='facet-row';
+      const exp=document.createElement('span'); exp.className='facet-exp';
+      exp.textContent = expandable ? '+' : '';
+      const name=document.createElement('span'); name.className='facet-name';
+      name.textContent=label;
+      const n=document.createElement('span'); n.className='facet-n'; n.textContent=count||'';
+      name.onclick=()=>onClick(name);
+      row.append(exp, name, n);
+      return {row, exp, name};
+    };
+
+    // all
+    const allRow=mkRow('all', DATA.cards.length, el=>{ activeRegion=null; setActive(null);
+      box.querySelectorAll('.facet-name')[0].classList.add('on'); }, false);
+    box.appendChild(allRow.row); allRow.name.classList.add('on');
+
+    // needs you
+    const flagged=DATA.cards.filter(c=>['red','orange','purple'].includes(c.status)).length;
+    if(flagged){
+      const r=mkRow('⚑ needs you', flagged, el=>{
+        activeRegion = (activeRegion==='__attention__') ? null : '__attention__';
+        setActive(activeRegion ? el : null);
+        if(!activeRegion) box.querySelectorAll('.facet-name')[0].classList.add('on');
+      }, false);
+      r.name.style.color='#ff9d4d';
+      box.appendChild(r.row);
+    }
+
+    // regions, each expandable into its sub-entities
+    Object.keys(tree).filter(Boolean).sort((a,b)=>tree[b].n-tree[a].n).forEach(top=>{
+      const subs=Object.keys(tree[top].subs).sort((a,b)=>tree[top].subs[b]-tree[top].subs[a]);
+      const wrap=document.createElement('div'); wrap.className='facet';
+      const r=mkRow(top.replace(/-and-/g,'/'), tree[top].n, el=>{
+        activeRegion = (activeRegion===top) ? null : top;
+        setActive(activeRegion ? el : null);
+        if(!activeRegion) box.querySelectorAll('.facet-name')[0].classList.add('on');
+      }, subs.length>0);
+      r.name.insertAdjacentHTML('afterbegin','<i style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:1px;background:'+regionCol(top)+';box-shadow:0 0 6px '+regionCol(top)+'"></i>');
+      wrap.appendChild(r.row);
+      if(subs.length){
+        const sb=document.createElement('div'); sb.className='subs';
+        subs.forEach(sub=>{
+          const sr=mkRow(sub, tree[top].subs[sub], el=>{
+            const path=top+'/'+sub;
+            activeRegion = (activeRegion===path) ? null : path;
+            setActive(activeRegion ? el : null);
+            if(!activeRegion) box.querySelectorAll('.facet-name')[0].classList.add('on');
+          }, false);
+          sr.name.style.fontSize='12px';
+          sb.appendChild(sr.row);
+        });
+        wrap.appendChild(sb);
+        r.exp.onclick=()=>{ sb.classList.toggle('open');
+                            r.exp.textContent = sb.classList.contains('open') ? '−' : '+'; };
+      }
+      box.appendChild(wrap);
+    });
+  })();
+
+  // ---- timeline ---------------------------------------------------------
+  // Years are derived from the DATA every load, so a card dated 2027 simply
+  // makes 2027 the new right-hand end — no code change, no config.
+  // Equal-width years by design: the corpus is lopsided today (721 cards in
+  // 2026, 2 in 2011) and backfill will fill the gaps.
+  let yearCut = null;                       // null = show everything
+  const YEARS = (()=>{
+    const ys = DATA.cards.map(c=>parseInt((c.date||'').slice(0,4),10))
+                         .filter(y=>y>1900 && y<2200);
+    if(!ys.length) return [];
+    const lo=Math.min(...ys), hi=Math.max(...ys);
+    return Array.from({length:hi-lo+1},(_,i)=>lo+i);   // EVERY year, gaps included
+  })();
+  {
+    const tl=D('timeline'), range=D('tl-range'), lab=D('tl-label'),
+          ticks=D('tl-ticks'), reset=D('tl-reset'), cnt=D('tl-count');
+    if(YEARS.length < 2){ tl.style.display='none'; }
+    else {
+      range.min=0; range.max=YEARS.length-1; range.value=YEARS.length-1;
+      // a handful of evenly spaced labels; the track itself is one slot per year
+      const marks=[], step=Math.max(1,Math.round((YEARS.length-1)/5));
+      for(let i=0;i<YEARS.length;i+=step) marks.push(YEARS[i]);
+      if(marks[marks.length-1]!==YEARS[YEARS.length-1]) marks.push(YEARS[YEARS.length-1]);
+      ticks.innerHTML = marks.map(y=>`<span>${y}</span>`).join('');
+
+      const paint=()=>{
+        const i=+range.value, y=YEARS[i], last=i===YEARS.length-1;
+        yearCut = last ? null : y;
+        lab.textContent = last ? 'all years' : `up to ${y}`;
+        reset.style.display = last ? 'none' : 'inline-block';
+        applySearch();
+      };
+      range.addEventListener('input', paint);
+      reset.onclick=()=>{ range.value=YEARS.length-1; paint(); };
+      // count is filled by applySearch
+      window.__tlCount = n => { cnt.textContent = n + ' card' + (n===1?'':'s'); };
+    }
+  }
+
+  // ---- search + results list ----
+  const search=D('search'), countEl=D('count'), resultsEl=D('results');
+  function applySearch(){
+    const q=search.value.trim().toLowerCase();
+    let matches=[];
+    nodes.forEach(sp=>{
+      const c=sp.userData.card;
+      const hay=[c.title,c.title_original,c.summary,c.body_text,c.region,(c.entities||[]).join(' '),(c.entity_paths||[]).join(' ')].join(' ').toLowerCase();
+      const inFacet = !activeRegion
+        || (activeRegion==='__attention__' ? ['red','orange','purple'].includes(c.status)
+        : activeRegion.includes('/')
+          // sub-entity: the card must carry that exact path
+          ? (c.entity_paths||[]).includes(activeRegion) || c.home_path===activeRegion
+          : c.region===activeRegion);
+      // The timeline composes with search and the facets: all three must pass.
+      const yr = parseInt((c.date||'').slice(0,4),10);
+      const inTime = (yearCut===null) || !(yr>yearCut);
+      const on=(!q||hay.includes(q)) && inFacet && inTime;
+      sp.material.opacity=on?1:0.06;
+      sp.userData.mult=(q&&on?1.4:1);
+      if(on && (q||activeRegion||yearCut!==null)) matches.push(c);
+    });
+    const narrowed = q||activeRegion||(yearCut!==null);
+    normalEdges.material.opacity = narrowed?0.03:0.16;
+    wormEdges.material.opacity = narrowed?0.12:0.5;
+    // sub-entity labels follow the focused region
+    const focus = (activeRegion && !activeRegion.includes('/') &&
+                   activeRegion!=='__attention__') ? activeRegion
+                : (activeRegion && activeRegion.includes('/')) ? activeRegion.split('/')[0]
+                : null;
+    if(focus !== labelFocus){ labelFocus = focus; buildLabels(focus); }
+
+    const shown = nodes.filter(sp=>sp.material.opacity>0.5).length;
+    if(window.__tlCount) window.__tlCount(shown);
+    countEl.textContent = q ? matches.length+' / '+nodes.length+' match'
+      : activeRegion ? shown+' / '+nodes.length+(activeRegion==='__attention__'?' need you':' in '+activeRegion)
+      : nodes.length+' cards · '+DATA.edges.length+' edges';
+    // results list
+    resultsEl.innerHTML='';
+    if(q||activeRegion||yearCut!==null){
+      matches.forEach(c=>{
+        const row=document.createElement('div'); row.className='result';
+        const dot=document.createElement('span'); dot.className='rdot';
+        dot.style.background=nodeCol(c); dot.dataset.id=c.id;
+        row.appendChild(dot); row.appendChild(document.createTextNode(c.title||'(untitled)'));
+        row.onclick=()=>openCard(c); resultsEl.appendChild(row);
+      });
+    }
+  }
+  // Search and the facets compose (both must match), so a leftover keyword makes
+  // the filters look broken. One click to drop it, no hunting for backspace.
+  const clearBtn=D('clearsearch');
+  function syncClear(){ clearBtn.style.display = search.value ? 'block' : 'none'; }
+  clearBtn.onclick=()=>{ search.value=''; syncClear(); applySearch(); search.focus(); };
+  search.addEventListener('input',()=>{ syncClear(); applySearch(); });
+  search.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && search.value){
+      e.stopPropagation(); search.value=''; syncClear(); applySearch(); return;
+    }
+    if(e.key==='Enter'){
+    const q=search.value.trim().toLowerCase();
+    const hit=nodes.find(sp=>((sp.userData.card.title||'')+' '+(sp.userData.card.summary||'')).toLowerCase().includes(q));
+    if(hit) openCard(hit.userData.card);
+  }});
+
+  // ---- toggles ----
+  function setToggle(el,on){el.classList.toggle('on',on);}
+  D('t-edges').onclick=()=>{edgesOn=!edgesOn;normalEdges.visible=wormEdges.visible=edgesOn;setToggle(D('t-edges'),edgesOn);};
+  D('t-spin').onclick=()=>{controls.autoRotate=!controls.autoRotate;setToggle(D('t-spin'),controls.autoRotate);};
+  D('t-axes').onclick=()=>{axisGroup.visible=!axisGroup.visible;setToggle(D('t-axes'),axisGroup.visible);};
+  // filter drawer: works in static mode too (the job buttons inside it stay live-only)
+  { const panel=D('panel');
+    D('openfilters').onclick=()=>panel.classList.add('open');
+    D('closefilters').onclick=()=>panel.classList.remove('open');
+    addEventListener('keydown',e=>{ if(e.key==='Escape') panel.classList.remove('open'); }); }
+  D('t-color').onclick=()=>{
+    colorMode = colorMode==='region' ? 'status' : 'region';
+    nodes.forEach(sp=>{ const c=new THREE.Color(nodeCol(sp.userData.card)); sp.userData.col=c; sp.material.color.copy(c); });
+    D('lg-region').style.display = colorMode==='region' ? 'flex' : 'none';
+    D('lg-status').style.display = colorMode==='region' ? 'none' : 'flex';
+    setToggle(D('t-color'), colorMode==='status');
+    document.querySelectorAll('.rdot').forEach(d=>{ const c=DATA.cards.find(x=>x.id===d.dataset.id); if(c) d.style.background=nodeCol(c); });
+  };
+  controls.addEventListener('start',()=>{controls.autoRotate=false;setToggle(D('t-spin'),false);});
+
+  addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+
+  applySearch();
+  let clock=0;
+  (function loop(){
+    requestAnimationFrame(loop);
+    clock+=0.02;
+    const zf=zoomFactor();
+    nodes.forEach(sp=>{
+      if(sp===hovered) return;
+      sp.scale.setScalar(sp.userData.base*(sp.userData.mult||1)*zf);
+    });
+    if(originNode && hovered!==originNode){   // gentle pulse marks the origin
+      originNode.scale.setScalar(originNode.userData.base*zf*(1+0.16*Math.sin(clock*1.6)));
+    }
+    if(focusing){
+      focusing.t=Math.min(1,focusing.t+0.06);
+      const e=1-Math.pow(1-focusing.t,3);
+      controls.target.lerpVectors(focusing.from,focusing.to,e);
+      camera.position.lerpVectors(focusing.camFrom,focusing.camTo,e);
+      if(focusing.t>=1) focusing=null;
+    }
+    // region labels fade out as the camera closes in, so they never fill the screen
+    labels.forEach(l=>{
+      if(l.userData.op==null) l.userData.op=l.material.opacity;
+      const d=camera.position.distanceTo(l.position);
+      l.material.opacity=l.userData.op*Math.min(1,Math.max(0,(d-30)/90));
+    });
+    controls.update();
+    renderer.render(scene,camera);
+  })();
+})();
+</script>
+</body>
+</html>

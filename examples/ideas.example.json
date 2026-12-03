@@ -1,0 +1,422 @@
+[
+  {
+    "title": "Idea: Tiny model that names your houseplants' moods",
+    "origDate": "2024-03-01",
+    "contents": "A small vision model reads leaf droop and soil colour from a phone photo and gives each plant a mood label and a watering nudge."
+  },
+  {
+    "title": "Article: Why small language models punch above their weight",
+    "origDate": "2025-01-01",
+    "contents": "Distillation and better data let 3B-parameter models match much larger ones on narrow tasks, which makes on-device assistants practical.\nhttps://en.wikipedia.org/wiki/Special:Search?search=language%20models"
+  },
+  {
+    "title": "Idea: Recipe generator that only uses what is in the fridge",
+    "origDate": "2023-09-01",
+    "contents": "Photograph the fridge shelves, detect ingredients, and generate three recipes ranked by how many items are about to expire."
+  },
+  {
+    "title": "Article: Retrieval beats fine-tuning for fast-changing facts",
+    "origDate": "2024-11-01",
+    "contents": "Keeping knowledge in a searchable store and retrieving it at question time is cheaper and fresher than retraining a model every month.\nhttps://en.wikipedia.org/wiki/Special:Search?search=retrieval"
+  },
+  {
+    "title": "Idea: Board-game AI that explains its moves like a coach",
+    "origDate": "2025-06-01",
+    "contents": "Instead of just playing well, the agent narrates why a move is good in plain language, tuned to the opponent's skill level."
+  },
+  {
+    "title": "Idea: Detect bird species from a balcony microphone",
+    "origDate": "2022-05-01",
+    "contents": "Run a small audio classifier on a cheap microcontroller and log which birds visit, by hour and season."
+  },
+  {
+    "title": "Article: Interpretability: reading features inside a neural network",
+    "origDate": "2025-08-01",
+    "contents": "Researchers can now locate internal features that switch on for specific concepts, which helps explain and steer model behaviour.\nhttps://en.wikipedia.org/wiki/Special:Search?search=interpretability"
+  },
+  {
+    "title": "Idea: Handwriting-to-font from ten sample words",
+    "origDate": "2021-02-01",
+    "contents": "Write ten words on paper, photograph them, and generate a full personal font with consistent letter spacing."
+  },
+  {
+    "title": "Idea: Doorbell that plays a different chime per visitor",
+    "origDate": "2023-04-01",
+    "contents": "An ESP32 recognises phones nearby and picks a chime per regular visitor, so you know who is at the door before you look."
+  },
+  {
+    "title": "Idea: 3D-printed modular lighthouse lamp",
+    "origDate": "2022-10-01",
+    "contents": "A stack of printed rings around an LED strip that rotates a beam slowly across the ceiling, like a lighthouse at night."
+  },
+  {
+    "title": "Article: Raspberry Pi as a quiet home server",
+    "origDate": "2024-06-01",
+    "contents": "A low-power single-board computer can run backups, a media library and home automation 24/7 for a few dollars of electricity a year.\nhttps://en.wikipedia.org/wiki/Special:Search?search=raspberry%20pi"
+  },
+  {
+    "title": "Idea: Soil sensor network for a community garden",
+    "origDate": "2025-02-01",
+    "contents": "Solar-powered moisture sensors report to a shared dashboard so volunteers water only the beds that need it."
+  },
+  {
+    "title": "Idea: Mechanical keyboard with a tiny e-ink status line",
+    "origDate": "2021-07-01",
+    "contents": "A strip of e-ink above the keys shows the active layer, the time and the next meeting, with no backlight drain."
+  },
+  {
+    "title": "Article: Designing 3D prints that need no supports",
+    "origDate": "2023-12-01",
+    "contents": "Chamfers instead of overhangs, teardrop holes and splitting parts along flat faces remove most of the need for print supports.\nhttps://en.wikipedia.org/wiki/Special:Search?search=3d%20printing"
+  },
+  {
+    "title": "Idea: Pet feeder that logs how fast the cat eats",
+    "origDate": "2024-09-01",
+    "contents": "A load cell under the bowl tracks eating speed, an early sign of dental or health trouble in older pets."
+  },
+  {
+    "title": "Article: Containers explained with shipping boxes",
+    "origDate": "2024-02-01",
+    "contents": "Packaging an app with everything it needs, so it runs the same on any machine, is the same idea as a standard shipping container.\nhttps://en.wikipedia.org/wiki/Special:Search?search=docker"
+  },
+  {
+    "title": "Idea: Terminal dashboard for the whole house",
+    "origDate": "2023-06-01",
+    "contents": "One command shows server health, backups, plant moisture and the weather, refreshed every minute in a terminal window."
+  },
+  {
+    "title": "Idea: Git history as a city skyline",
+    "origDate": "2025-03-01",
+    "contents": "Render a repository's history as buildings: each file a tower, each commit adds a floor, so you can see where the code grew."
+  },
+  {
+    "title": "Article: Backups are only real once you have restored one",
+    "origDate": "2022-08-01",
+    "contents": "A backup you have never restored is a hope, not a plan. Schedule a test restore the same way you schedule the backup.\nhttps://en.wikipedia.org/wiki/Special:Search?search=backups"
+  },
+  {
+    "title": "Idea: Static site that rebuilds when you email it",
+    "origDate": "2024-12-01",
+    "contents": "Send an email to a dedicated address and the site regenerates with the message as a new post, no admin panel needed."
+  },
+  {
+    "title": "Article: Local-first apps keep working offline",
+    "origDate": "2025-05-01",
+    "contents": "Storing data on the device first and syncing later makes apps fast and resilient, at the cost of harder conflict handling.\nhttps://en.wikipedia.org/wiki/Special:Search?search=local-first"
+  },
+  {
+    "title": "Idea: Status page for the family's shared services",
+    "origDate": "2021-11-01",
+    "contents": "A tiny page that answers 'is the internet broken or is it just me?' for everyone in the house."
+  },
+  {
+    "title": "Article: Why the sky is blue but sunsets are red",
+    "origDate": "2023-03-01",
+    "contents": "Shorter wavelengths scatter more in the atmosphere; at sunset, light crosses more air and the blue is scattered away before it reaches us.\nhttps://en.wikipedia.org/wiki/Special:Search?search=optics"
+  },
+  {
+    "title": "Article: Mycelium networks share nutrients between trees",
+    "origDate": "2024-07-01",
+    "contents": "Fungal threads connect tree roots underground and move water and nutrients between them, sometimes from old trees to seedlings.\nhttps://en.wikipedia.org/wiki/Special:Search?search=mycelium"
+  },
+  {
+    "title": "Idea: Pendulum wave sculpture for a stairwell",
+    "origDate": "2022-01-01",
+    "contents": "Fifteen pendulums of slightly different lengths fall in and out of sync, drawing snakes and spirals as people walk past."
+  },
+  {
+    "title": "Article: How lighthouses used Fresnel lenses",
+    "origDate": "2025-04-01",
+    "contents": "Concentric glass rings bend light into a single beam visible for kilometres, using far less glass than a solid lens.\nhttps://en.wikipedia.org/wiki/Special:Search?search=optics"
+  },
+  {
+    "title": "Article: Bioluminescence: how deep-sea animals make light",
+    "origDate": "2021-05-01",
+    "contents": "A chemical reaction between luciferin and an enzyme produces cold blue light, used for hunting, hiding and signalling.\nhttps://en.wikipedia.org/wiki/Special:Search?search=bioluminescence"
+  },
+  {
+    "title": "Idea: Kitchen experiments that teach chemistry",
+    "origDate": "2024-10-01",
+    "contents": "Red cabbage pH indicator, salt crystal gardens and baking-soda volcanoes as a weekend chemistry course for kids."
+  },
+  {
+    "title": "Article: The physics of a perfect skipping stone",
+    "origDate": "2023-08-01",
+    "contents": "A flat stone thrown at about 20 degrees with plenty of spin skips the most times, according to high-speed camera studies.\nhttps://en.wikipedia.org/wiki/Special:Search?search=fluid%20dynamics"
+  },
+  {
+    "title": "Idea: Reading nook built into a staircase",
+    "origDate": "2024-04-01",
+    "contents": "Turn the space under the stairs into a padded nook with a warm lamp, a small shelf and a door that closes."
+  },
+  {
+    "title": "Idea: Kitchen drawer for everything that has no home",
+    "origDate": "2022-03-01",
+    "contents": "One drawer with labelled compartments for batteries, tape, chargers and keys, so the rest of the house stays tidy."
+  },
+  {
+    "title": "Article: Warm lighting makes small rooms feel larger",
+    "origDate": "2025-07-01",
+    "contents": "Layered, warm light at different heights softens corners and makes a small room feel deeper than a single ceiling light.\nhttps://en.wikipedia.org/wiki/Special:Search?search=lighting"
+  },
+  {
+    "title": "Idea: Seasonal swap shelf for the building lobby",
+    "origDate": "2023-11-01",
+    "contents": "A shelf where neighbours leave and take books, tools and toys, refreshed with a theme each season."
+  },
+  {
+    "title": "Idea: Window herb garden with a drip timer",
+    "origDate": "2021-09-01",
+    "contents": "A narrow rail planter with a small reservoir and a timer keeps basil and mint alive through a week away."
+  },
+  {
+    "title": "Article: Decluttering by category, not by room",
+    "origDate": "2024-01-01",
+    "contents": "Gathering every item of one kind in one place shows how much you really own and makes it easier to let things go.\nhttps://en.wikipedia.org/wiki/Special:Search?search=decluttering"
+  },
+  {
+    "title": "Idea: Sound-dampening panels printed with wave patterns",
+    "origDate": "2025-09-01",
+    "contents": "Felt panels shaped by printed molds absorb echo in a home office and double as wall art."
+  },
+  {
+    "title": "Idea: Short story told only through receipts",
+    "origDate": "2023-01-01",
+    "contents": "A relationship told through a year of shop receipts found in a coat pocket: dates, items and handwritten notes on the back."
+  },
+  {
+    "title": "Idea: Costume armour from foam and a 3D-printed core",
+    "origDate": "2024-08-01",
+    "contents": "Lightweight armour pieces with printed joints and EVA foam plates, painted to look like weathered metal."
+  },
+  {
+    "title": "Article: The rule of thirds, and when to break it",
+    "origDate": "2022-06-01",
+    "contents": "Placing a subject off-centre creates tension and movement, but a centred subject can feel calm, formal or confrontational.\nhttps://en.wikipedia.org/wiki/Special:Search?search=photography"
+  },
+  {
+    "title": "Idea: Album where each song is a different city at 4 a.m.",
+    "origDate": "2025-10-01",
+    "contents": "Field recordings of empty streets layered under quiet piano, one track per city, recorded on trips."
+  },
+  {
+    "title": "Idea: Comic about a lighthouse keeper who collects lost messages",
+    "origDate": "2021-03-01",
+    "contents": "Every bottle that washes up holds a message; the keeper answers each one and leaves the reply for the tide."
+  },
+  {
+    "title": "Article: Improv rules that work in meetings",
+    "origDate": "2023-07-01",
+    "contents": "'Yes, and' builds on an idea instead of blocking it, which keeps brainstorms moving before anyone starts judging.\nhttps://en.wikipedia.org/wiki/Special:Search?search=improv"
+  },
+  {
+    "title": "Idea: Stop-motion film made with kitchen utensils",
+    "origDate": "2024-05-01",
+    "contents": "Spoons and whisks as characters in a short silent film, lit by the oven light and a phone torch."
+  },
+  {
+    "title": "Idea: Generative posters from weather data",
+    "origDate": "2022-12-01",
+    "contents": "Each day's temperature, wind and rain drive the shapes and colours of a poster, printed once a month as a calendar."
+  },
+  {
+    "title": "Idea: Tool library subscription for a neighbourhood",
+    "origDate": "2024-03-01",
+    "contents": "A monthly membership to borrow drills, ladders and pressure washers from a shared garage instead of buying them."
+  },
+  {
+    "title": "Article: Pricing anchors: why the middle option sells",
+    "origDate": "2023-05-01",
+    "contents": "Placing a premium option next to a standard one makes the standard look like good value, and most buyers choose it.\nhttps://en.wikipedia.org/wiki/Special:Search?search=pricing"
+  },
+  {
+    "title": "Idea: Pop-up repair café with paid apprenticeships",
+    "origDate": "2025-01-01",
+    "contents": "Volunteers fix toasters and bikes while apprentices learn the trade, funded by small repair fees and sponsors."
+  },
+  {
+    "title": "Article: Compound interest explained with a snowball",
+    "origDate": "2022-02-01",
+    "contents": "Money grows on its own past growth, like a snowball rolling downhill; starting early matters more than starting big.\nhttps://en.wikipedia.org/wiki/Special:Search?search=personal%20finance"
+  },
+  {
+    "title": "Idea: Subscription box of local hot sauces",
+    "origDate": "2024-11-01",
+    "contents": "Each month, three small-batch sauces from one region, with the story of the people who make them."
+  },
+  {
+    "title": "Article: Customer lifetime value in plain words",
+    "origDate": "2025-06-01",
+    "contents": "How much a customer is worth over the whole relationship, not one purchase, and why that changes how much to spend finding them.\nhttps://en.wikipedia.org/wiki/Special:Search?search=marketing"
+  },
+  {
+    "title": "Idea: Marketplace for renting costumes between cosplayers",
+    "origDate": "2021-08-01",
+    "contents": "Rent out finished costumes for photo shoots and conventions, with deposits and a cleaning fee built in."
+  },
+  {
+    "title": "Article: The strength of weak ties",
+    "origDate": "2024-02-01",
+    "contents": "Acquaintances, not close friends, bring most new job leads and ideas, because they connect you to different circles.\nhttps://en.wikipedia.org/wiki/Special:Search?search=social%20networks"
+  },
+  {
+    "title": "Idea: Dinner where every guest brings a question, not a dish",
+    "origDate": "2023-10-01",
+    "contents": "Each guest brings one question they have always wanted to ask a stranger; questions are drawn from a bowl between courses."
+  },
+  {
+    "title": "Article: Why we remember unfinished tasks",
+    "origDate": "2025-02-01",
+    "contents": "Interrupted tasks stay active in memory longer than finished ones, which is why a cliffhanger keeps you watching.\nhttps://en.wikipedia.org/wiki/Special:Search?search=psychology"
+  },
+  {
+    "title": "Idea: Letters to future neighbours left in the walls",
+    "origDate": "2022-04-01",
+    "contents": "During renovations, leave a sealed letter about the building's history for whoever opens the wall next."
+  },
+  {
+    "title": "Article: Learning a language through song lyrics",
+    "origDate": "2021-06-01",
+    "contents": "Melody makes phrases stick; singing along trains pronunciation and rhythm before grammar makes sense.\nhttps://en.wikipedia.org/wiki/Special:Search?search=language%20learning"
+  },
+  {
+    "title": "Idea: Skill swap night at the local library",
+    "origDate": "2024-12-01",
+    "contents": "People teach each other one small skill in fifteen minutes: knots, bread, spreadsheets, a card trick."
+  },
+  {
+    "title": "Idea: Map of every bakery that makes a regional bread",
+    "origDate": "2023-02-01",
+    "contents": "An interactive map of bakeries keeping regional breads alive, with a photo of each loaf."
+  },
+  {
+    "title": "Article: Fermentation is controlled spoilage",
+    "origDate": "2024-09-01",
+    "contents": "Kimchi, sourdough and yogurt all let friendly microbes win the race against the harmful ones.\nhttps://en.wikipedia.org/wiki/Special:Search?search=fermentation"
+  },
+  {
+    "title": "Idea: Dessert menu inspired by the periodic table",
+    "origDate": "2025-04-01",
+    "contents": "Each dessert built around one element: a copper-pan caramel, iron-rich chocolate, a sodium-forward salted tart."
+  },
+  {
+    "title": "Article: The Maillard reaction, why browned food tastes better",
+    "origDate": "2022-09-01",
+    "contents": "Proteins and sugars react above about 140 °C, creating hundreds of flavour compounds in crusts and seared meat.\nhttps://en.wikipedia.org/wiki/Special:Search?search=cooking%20science"
+  },
+  {
+    "title": "Idea: Cookbook of grandparents' recipes from every neighbour",
+    "origDate": "2021-12-01",
+    "contents": "Collect one family recipe from each household on the street, with the story behind it."
+  },
+  {
+    "title": "Idea: Tea tasting flight paired with short poems",
+    "origDate": "2024-06-01",
+    "contents": "Five teas, each paired with a four-line poem about where the leaves grew."
+  },
+  {
+    "title": "Article: Street food as a city's real menu",
+    "origDate": "2025-11-01",
+    "contents": "Night markets and food trucks show what a city actually eats, often better than its famous restaurants.\nhttps://en.wikipedia.org/wiki/Special:Search?search=street%20food"
+  },
+  {
+    "title": "Idea: Co-op board game about keeping lighthouses lit",
+    "origDate": "2023-06-01",
+    "contents": "Players share fuel and repair crews across a storm-hit coast; if any light goes out, a ship is lost."
+  },
+  {
+    "title": "Idea: Escape room built from a city's real history",
+    "origDate": "2024-07-01",
+    "contents": "Puzzles use real archival maps and newspaper clippings, so solving the room teaches local history."
+  },
+  {
+    "title": "Article: Why games feel fair: hidden luck mitigation",
+    "origDate": "2022-11-01",
+    "contents": "Many games quietly bend randomness in the player's favour, because true randomness feels unfair to people.\nhttps://en.wikipedia.org/wiki/Special:Search?search=game%20design"
+  },
+  {
+    "title": "Idea: Card game where the rules change each round",
+    "origDate": "2025-08-01",
+    "contents": "Each round reveals a new rule card that rewrites scoring, so players must adapt instead of memorising one strategy."
+  },
+  {
+    "title": "Idea: Geocaching trail of 3D-printed puzzle boxes",
+    "origDate": "2021-04-01",
+    "contents": "Each cache is a printed puzzle box that must be solved on site to log the find."
+  },
+  {
+    "title": "Article: Progression curves: why level 10 feels fast and level 50 slow",
+    "origDate": "2024-03-01",
+    "contents": "Designers stretch experience curves so early rewards hook players and later ones feel earned.\nhttps://en.wikipedia.org/wiki/Special:Search?search=game%20design"
+  },
+  {
+    "title": "Idea: Magic trick that uses a phone's compass",
+    "origDate": "2023-09-01",
+    "contents": "The phone 'senses' which card was chosen by reading a magnet hidden in the deck."
+  },
+  {
+    "title": "Article: Sleep pressure and the afternoon slump",
+    "origDate": "2024-05-01",
+    "contents": "A chemical called adenosine builds up while awake; caffeine blocks it for a while, which is why the crash comes later.\nhttps://en.wikipedia.org/wiki/Special:Search?search=sleep"
+  },
+  {
+    "title": "Idea: Walking meetings with a printed route card",
+    "origDate": "2022-07-01",
+    "contents": "A pocket card with a 20-minute loop and three discussion prompts, one per landmark."
+  },
+  {
+    "title": "Article: Grip strength as a health signal",
+    "origDate": "2025-03-01",
+    "contents": "Hand grip strength tracks overall muscle health and is a simple predictor of healthy ageing.\nhttps://en.wikipedia.org/wiki/Special:Search?search=fitness"
+  },
+  {
+    "title": "Idea: Stretching app that uses the laptop camera",
+    "origDate": "2023-12-01",
+    "contents": "Every hour, a short guided stretch checks your posture through the camera and counts the repetitions."
+  },
+  {
+    "title": "Article: Cold water swimming and mood",
+    "origDate": "2021-10-01",
+    "contents": "Regular cold-water dips are linked to better mood in small studies, though the effect needs bigger trials.\nhttps://en.wikipedia.org/wiki/Special:Search?search=cold%20water"
+  },
+  {
+    "title": "Idea: Hydration bottle that glows when you fall behind",
+    "origDate": "2024-10-01",
+    "contents": "A ring of LEDs in the cap glows softly when you have not drunk in two hours."
+  },
+  {
+    "title": "Idea: Night kayaking tour of a bioluminescent bay",
+    "origDate": "2023-05-01",
+    "contents": "Paddle after dark when the water lights up blue with every stroke; best on moonless nights."
+  },
+  {
+    "title": "Article: Packing light: one bag for two weeks",
+    "origDate": "2024-08-01",
+    "contents": "Merino layers, a laundry routine and a strict three-shoe limit make carry-on-only travel easy.\nhttps://en.wikipedia.org/wiki/Special:Search?search=packing"
+  },
+  {
+    "title": "Idea: Lighthouse road trip along the coast",
+    "origDate": "2022-02-01",
+    "contents": "Visit every lighthouse on one stretch of coastline, stamping a passport booklet at each one."
+  },
+  {
+    "title": "Article: Leave no trace, explained in seven rules",
+    "origDate": "2025-05-01",
+    "contents": "Plan ahead, stay on trails, pack out everything and leave what you find, so places stay wild for the next visitor.\nhttps://en.wikipedia.org/wiki/Special:Search?search=hiking"
+  },
+  {
+    "title": "Idea: Star-gazing camp with a borrowed telescope",
+    "origDate": "2021-01-01",
+    "contents": "A weekend dark-sky campsite trip, with a library-loan telescope and a printed sky map for each night."
+  },
+  {
+    "title": "Idea: Volunteer week restoring a coral reef",
+    "origDate": "2024-02-01",
+    "contents": "Spend a week planting coral fragments on underwater frames with a marine conservation group."
+  },
+  {
+    "title": "Article: Slow travel: one city for a month",
+    "origDate": "2023-04-01",
+    "contents": "Staying a month in one place, renting a flat and shopping at the local market, shows a city tourists rarely see.\nhttps://en.wikipedia.org/wiki/Special:Search?search=slow%20travel"
+  }
+]

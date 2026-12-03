@@ -1,0 +1,11 @@
+# Mare Ingenii — runtime dependencies
+qdrant-client>=1.12          # .query_points(); .search() was removed in 1.12
+fastapi>=0.110
+uvicorn[standard]>=0.27
+requests>=2.31
+numpy>=1.26
+umap-learn>=0.5              # WITHOUT this, project_3d silently falls back to
+                             # PCA and the whole map collapses into one blob
+trafilatura>=1.8             # readable article text (strips nav/sidebar/footer)
+pypdf>=4.0                   # pdf tier
+youtube-transcript-api>=0.6  # youtube tier

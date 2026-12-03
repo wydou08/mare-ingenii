@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mare Ingenii · demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* deep sea: a dark teal water column, nodes glow like plankton, wormholes are warm */
+    --void:#03141a; --panel:rgba(5,30,37,.84); --edge:#17434c;
+    --ink:#d3eceb; --dim:#6f9a9b; --wormhole:#ffb36b;
+    --blue:#58c8ff; --yellow:#ffd166; --red:#ff6b6b;
+    --mono:'Sora',ui-sans-serif,system-ui; --body:'Inter',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;color:var(--ink);
+    background:radial-gradient(ellipse 120% 90% at 50% 38%,#0a3440 0%,#05202a 42%,#03141a 70%,#020b0f 100%);
+    font-family:var(--body);overflow:hidden}
+  #stage{position:fixed;inset:0}
+  canvas{display:block}
+
+  .hud{position:fixed;z-index:10;pointer-events:none}
+  .hud *{pointer-events:auto}
+
+  /* wordmark + search, top-left */
+  /* MAIN UI, left: wordmark, search, and the results list. Bounded ABOVE the
+     legend — that overlap is what made results unreadable. */
+  #topleft{top:22px;left:24px;bottom:208px;width:250px;max-width:76vw;
+    display:flex;flex-direction:column;gap:12px}
+  /* TIMELINE — top centre. Equal-width years; the newest is the right edge and
+     a new year appears on its own as soon as a card carries that date. */
+  #timeline{position:fixed;z-index:20;top:18px;left:50%;transform:translateX(-50%);
+    width:min(620px,60vw);padding:10px 16px 8px;border-radius:10px;
+    background:rgba(4,26,32,.74);border:1px solid var(--edge);backdrop-filter:blur(8px)}
+  #tl-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+  #tl-label{font-family:var(--mono);font-size:11px;letter-spacing:.09em;color:var(--ink)}
+  #tl-count{font-family:var(--mono);font-size:10px;color:var(--dim);margin-left:auto}
+  #tl-reset{font-family:var(--mono);font-size:10px;color:var(--dim);cursor:pointer;
+    border:1px solid var(--edge);border-radius:4px;padding:2px 6px;display:none}
+  #tl-reset:hover{color:var(--ink)}
+  #tl-range{width:100%;-webkit-appearance:none;appearance:none;height:3px;border-radius:2px;
+    background:var(--edge);outline:none;cursor:pointer}
+  #tl-range::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;
+    border-radius:50%;background:var(--blue);border:2px solid #03141a;cursor:grab}
+  #tl-range::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
+    background:var(--blue);border:2px solid #03141a;cursor:grab}
+  #tl-ticks{display:flex;justify-content:space-between;margin-top:4px;
+    font-family:var(--mono);font-size:9px;color:var(--dim)}
+  @media (max-width:720px){#timeline{width:86vw;top:12px}}
+
+  #searchwrap{position:relative;display:block}
+  #search{width:100%;padding-right:30px}
+  #clearsearch{position:absolute;right:9px;top:50%;transform:translateY(-50%);
+    display:none;cursor:pointer;user-select:none;color:var(--dim);
+    font-family:var(--mono);font-size:13px;line-height:1;padding:3px 5px;border-radius:4px}
+  #clearsearch:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+  #openfilters{align-self:flex-start;cursor:pointer;user-select:none;
+    font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--dim);
+    border:1px solid var(--edge);border-radius:6px;padding:5px 9px;background:var(--panel)}
+  #openfilters:hover{color:var(--ink);border-color:var(--wormhole)}
+
+  /* FILTER DRAWER — filters and the job actions only. Slides over the map. */
+  #panel{position:fixed;z-index:25;top:0;left:0;height:100vh;width:290px;max-width:86vw;
+    display:flex;flex-direction:column;gap:10px;padding:22px 22px 20px;
+    background:rgba(3,20,26,.95);backdrop-filter:blur(12px);
+    border-right:1px solid var(--edge);transition:transform .22s ease;
+    transform:translateX(-100%)}
+  #panel.open{transform:translateX(0)}
+  #panel .head{display:flex;align-items:center;gap:8px}
+  #panelscroll{overflow-y:auto;min-height:0;flex:1 1 auto;
+    display:flex;flex-direction:column;gap:2px}
+  #panelscroll::-webkit-scrollbar,#results::-webkit-scrollbar{width:5px}
+  #panelscroll::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}
+  .facet{border-bottom:1px solid rgba(255,255,255,.05);padding-bottom:2px}
+  .facet-row{display:flex;align-items:center;gap:6px;padding:4px 0}
+  .facet-name{flex:1;cursor:pointer;font-size:12.5px;color:var(--dim);
+    padding:3px 6px;border-radius:5px;border:1px solid transparent}
+  .facet-name:hover{color:var(--ink);border-color:var(--edge)}
+  .facet-name.on{color:var(--ink);border-color:var(--wormhole);background:rgba(10,52,60,.6)}
+  .facet-n{font-family:var(--mono);font-size:10px;color:var(--dim);opacity:.7}
+  .facet-exp{cursor:pointer;color:var(--dim);font-family:var(--mono);font-size:11px;
+    width:16px;text-align:center;user-select:none}
+  .facet-exp:hover{color:var(--ink)}
+  .subs{display:none;flex-direction:column;margin:0 0 4px 14px;
+    border-left:1px solid var(--edge);padding-left:8px}
+  .subs.open{display:flex}
+  .brand{line-height:1.1}
+  .mark{font-family:var(--mono);font-weight:600;letter-spacing:.14em;
+    font-size:15px;text-transform:uppercase;color:var(--ink)}
+  .mark .dot{color:var(--wormhole)}
+  .sub{font-family:var(--mono);font-size:10px;letter-spacing:.16em;
+    color:var(--dim);text-transform:uppercase;margin-top:5px}
+  #search{width:230px;background:var(--panel);border:1px solid var(--edge);
+    color:var(--ink);font-family:var(--mono);font-size:12px;letter-spacing:.04em;
+    padding:9px 12px;border-radius:8px;outline:none;backdrop-filter:blur(8px)}
+  #search::placeholder{color:var(--dim)}
+  #search:focus{border-color:var(--wormhole)}
+  #count{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim)}
+  #results{display:flex;flex-direction:column;gap:2px;overflow-y:auto;overflow-x:hidden;
+    flex:1 1 auto;min-height:0;width:100%;padding-right:6px}
+  #results::-webkit-scrollbar{width:5px}
+  #results::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}
+  /* flex:0 0 auto matters: inside a flex column the rows would otherwise be
+     squashed to fit the container and paint on top of each other. */
+  .result{flex:0 0 auto;display:block;font-family:var(--body);font-size:12px;
+    line-height:1.35;color:var(--dim);cursor:pointer;
+    padding:6px 9px;border-radius:6px;border:1px solid transparent;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .result:hover{color:var(--ink);border-color:var(--edge);background:rgba(10,52,60,.6)}
+  .result .rdot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:8px;vertical-align:middle}
+
+  /* legend, bottom-left */
+  #legend{bottom:20px;left:24px;display:flex;flex-direction:column;gap:9px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+  #legend .row{display:flex;align-items:center;gap:9px;color:var(--dim)}
+  #legend .swatch{width:9px;height:9px;border-radius:50%}
+  #legend .line{width:16px;height:2px;border-radius:2px}
+  .toggle{cursor:pointer;user-select:none;color:var(--dim);
+    border:1px solid var(--edge);border-radius:6px;padding:5px 9px;background:var(--panel)}
+  .toggle.on{color:var(--ink);border-color:var(--wormhole)}
+  #savebar{margin-top:4px}
+  #save{cursor:pointer;color:var(--yellow);border:1px solid rgba(255,207,90,.4);
+    border-radius:6px;padding:5px 10px;background:var(--panel);font-family:var(--mono);
+    font-size:11px;letter-spacing:.06em;display:none}
+
+  /* hint, bottom-center */
+  #hint{bottom:22px;left:50%;transform:translateX(-50%);font-family:var(--mono);
+    font-size:10.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;opacity:.7}
+
+  /* detail panel, right */
+  #detail{position:fixed;z-index:20;top:0;right:0;height:100%;width:380px;max-width:88vw;
+    background:var(--panel);backdrop-filter:blur(14px);border-left:1px solid var(--edge);
+    transform:translateX(102%);transition:transform .32s cubic-bezier(.4,0,.1,1);
+    padding:26px 26px 30px;overflow-y:auto}
+  #detail.open{transform:translateX(0)}
+  #detail .close{position:absolute;top:18px;right:20px;cursor:pointer;color:var(--dim);
+    font-family:var(--mono);font-size:16px;line-height:1}
+  #detail .close:hover{color:var(--ink)}
+  #d-kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+  #d-title{font-family:var(--mono);font-weight:600;font-size:20px;line-height:1.25;
+    margin:0 0 14px;padding-left:12px;border-left:2px solid var(--blue)}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .chip{font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;color:var(--dim);
+    border:1px solid var(--edge);border-radius:20px;padding:4px 10px}
+  .chip.path{color:var(--ink)}
+  .chip.worm{color:var(--wormhole);border-color:rgba(255,179,107,.4)}
+  #d-summary{font-size:14px;line-height:1.6;color:var(--ink);margin:0 0 18px}
+  [contenteditable="true"]{outline:1px solid var(--wormhole);outline-offset:4px;border-radius:3px}
+  .section-label{font-family:var(--mono);font-size:10px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--dim);margin:0 0 8px}
+  #d-links a{display:block;font-size:12.5px;color:var(--blue);text-decoration:none;
+    margin-bottom:6px;word-break:break-all}
+  #d-links a:hover{text-decoration:underline}
+  .block{margin-bottom:18px}
+  #d-actions{display:flex;gap:8px;margin-top:22px;border-top:1px solid var(--edge);padding-top:18px}
+  .btn{cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+    padding:7px 14px;border-radius:6px;border:1px solid var(--edge);background:transparent;color:var(--dim)}
+  .btn:hover{color:var(--ink);border-color:var(--dim)}
+  .btn.primary{color:var(--wormhole);border-color:rgba(255,179,107,.45)}
+  .btn.danger{color:var(--red);border-color:rgba(255,107,107,.35)}
+  .btn.danger:hover{background:rgba(255,107,107,.1)}
+  @media (max-width:560px){#topleft{width:64vw;bottom:236px}#panel{width:82vw}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="timeline">
+  <div id="tl-head">
+    <span id="tl-label">all years</span>
+    <span id="tl-reset" title="show every year">reset</span>
+    <span id="tl-count"></span>
+  </div>
+  <input id="tl-range" type="range" min="0" max="1" step="1" value="1">
+  <div id="tl-ticks"></div>
+</div>
+
+<div class="hud" id="topleft">
+  <div class="brand">
+    <div class="mark">Mare<span class="dot">·</span>Ingenii</div>
+    <div class="sub">the sea of cleverness · demo</div>
+  </div>
+  <span id="openfilters" title="filters and actions">☰ filters</span>
+  <div id="searchwrap">
+    <input id="search" placeholder="search ideas…" autocomplete="off" spellcheck="false">
+    <span id="clearsearch" title="clear search (Esc)">✕</span>
+  </div>
+  <div id="count"></div>
+  <div id="results"></div>
+</div>
+
+<div class="hud" id="panel">
+  <div class="head">
+    <span class="section-label" style="flex:1;margin:0">filters</span>
+    <span id="closefilters" style="cursor:pointer;color:var(--dim);font-family:var(--mono);
+      font-size:16px;padding:2px 6px" title="hide">‹</span>
+  </div>
+  <div id="panelscroll"><div id="regionchips"></div></div>
+  <div class="row" id="job-actions" style="margin-top:6px;display:none">
+    <span class="toggle" id="b-refresh" title="Fetch new email. Nothing already placed moves.">refresh</span>
+    <span class="toggle" id="b-refit" title="Recompute the whole layout from scratch. Every card may move.">re-fit</span>
+    <span class="toggle" id="b-more" title="Rarely needed">···</span>
+  </div>
+  <div class="row" id="job-actions-more" style="margin-top:4px;display:none">
+    <span class="toggle" id="b-repair" title="Housekeeping: recompute colours, place anything unplaced, rescue orphans">tidy up</span>
+    <span class="toggle" id="b-reextract" title="One-off: fetch sources for cards that only ever had a subject line">re-extract</span>
+  </div>
+</div>
+
+<div class="hud" id="legend">
+  <div id="lg-region" class="row"><span class="swatch" style="background:conic-gradient(#5ee6ff,#7cf2a8,#ffd166,#ff7ab8,#a796ff,#5ee6ff)"></span>colour = region (see filters)</div>
+  <div id="lg-status" style="display:none;flex-direction:column;gap:9px">
+  <div class="row"><span class="swatch" style="background:var(--blue)"></span>unvisited</div>
+  <div class="row"><span class="swatch" style="background:var(--yellow)"></span>used</div>
+  <div class="row"><span class="swatch" style="background:#ff6b6b"></span>fetch failed</div>
+  <div class="row"><span class="swatch" style="background:#ff9d4d"></span>can't be fetched</div>
+  <div class="row"><span class="swatch" style="background:#b98cff"></span>no home yet</div>
+  </div>
+  <div class="row"><span class="line" style="background:var(--wormhole)"></span>wormhole</div>
+  <div class="row" style="margin-top:4px">
+    <span class="toggle on" id="t-edges">edges</span>
+    <span class="toggle on" id="t-spin">spin</span>
+    <span class="toggle on" id="t-axes">axes</span>
+    <span class="toggle" id="t-color" title="Switch node colours between regions and attention status">status</span>
+  </div>
+  <div id="savebar"><span id="save">⇩ download edits</span></div>
+</div>
+
+<div class="hud" id="hint">drag&nbsp;rotate&nbsp;·&nbsp;scroll&nbsp;zoom&nbsp;·&nbsp;right-drag&nbsp;pan&nbsp;·&nbsp;click&nbsp;a&nbsp;card</div>
+
+<div id="joblog" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+     width:min(680px,88vw);background:#052028;border:1px solid var(--edge);border-radius:10px;
+     padding:20px 22px;z-index:50;box-shadow:0 20px 60px rgba(0,0,0,.6)">
+  <p class="section-label" id="job-title">working</p>
+  <pre id="job-lines" style="font-family:var(--mono);font-size:11.5px;line-height:1.6;color:var(--dim);
+       margin:0;max-height:46vh;overflow:auto;white-space:pre-wrap"></pre>
+  <div id="job-confirm" style="display:none;gap:8px;margin-top:16px"></div>
+  <div style="display:flex;gap:8px;margin-top:16px">
+    <span class="btn" id="job-close">close</span>
+    <span class="btn primary" id="job-reload" style="display:none">reload map</span>
+  </div>
+</div>
+<aside id="detail">
+  <span class="close" id="d-close">✕</span>
+  <div id="d-kicker"></div>
+  <h2 id="d-title"></h2>
+  <div class="meta" id="d-meta"></div>
+  <p id="d-summary"></p>
+  <div id="d-attention" style="display:none;margin:14px 0 4px;padding:10px 12px;
+       border-left:3px solid var(--red);background:rgba(255,107,107,.07);border-radius:4px">
+    <div id="d-attention-what" style="font-weight:600;font-size:12.5px;margin-bottom:4px"></div>
+    <div id="d-attention-how" style="font-size:12px;color:var(--dim);line-height:1.55"></div>
+  </div>
+  <div id="d-fix" style="display:none;margin:16px 0">
+    <p class="section-label">paste the content you fetched yourself</p>
+    <textarea id="d-fix-body" rows="10" style="width:100%;background:#052028;color:var(--ink);
+      border:1px solid var(--edge);border-radius:6px;padding:10px;font:13px/1.55 inherit;
+      resize:vertical"></textarea>
+    <p class="section-label" style="margin-top:12px">links (one per line — clear to remove)</p>
+    <textarea id="d-fix-urls" rows="2" style="width:100%;background:#052028;color:var(--dim);
+      border:1px solid var(--edge);border-radius:6px;padding:10px;
+      font:11.5px/1.5 var(--mono);resize:vertical"></textarea>
+  </div>
+  <div class="block" id="d-body-block"
+       style="display:none;border-top:1px solid var(--edge);padding-top:18px;margin-top:22px">
+    <p class="section-label">your words</p>
+    <p id="d-body-title" style="font-weight:600;color:#cdf3ee;margin:0 0 12px;font-size:14.5px"></p>
+    <p id="d-body"></p>
+  </div>
+  <div class="block" id="d-touch-block" style="display:none">
+    <p class="section-label">reaches toward</p>
+    <div class="meta" id="d-touches"></div>
+  </div>
+  <div class="block" id="d-links-block" style="display:none">
+    <p class="section-label">sources</p>
+    <div id="d-links"></div>
+  </div>
+  <div id="d-actions"></div>
+</aside>
+
+<script>window.INGENII_DATA = {"cards": [{"id": "card_000000000000", "title": "Manufactured serendipity", "region": "meta", "placement": "homed", "status": "blue", "x": 0, "y": 0, "z": 0, "pinned_origin": true, "kind": "idea", "date": "2020-01-01", "date_precision": "year", "summary": "The point of the map: keep the weak, weird links between distant ideas, because a card bridging two far-apart regions is where new ideas come from.", "entities": ["serendipity"], "entity_paths": ["meta"], "home_path": "meta", "touches": []}, {"id": "card_demo_000", "title": "Tiny model that names your houseplants' moods", "region": "ai-and-ml", "placement": "bridge", "status": "blue", "x": 5.684, "y": 26.956, "z": -20.166, "kind": "idea", "date": "2024-03-01", "date_precision": "month", "summary": "A small vision model reads leaf droop and soil colour from a phone photo and gives each plant a mood label and a watering nudge.", "entities": ["computer vision", "plants", "small models"], "entity_paths": ["ai-and-ml", "home-and-living"], "home_path": "ai-and-ml", "touches": ["home-and-living"], "body_text": "A small vision model reads leaf droop and soil colour from a phone photo and gives each plant a mood label and a watering nudge."}, {"id": "card_demo_001", "title": "Why small language models punch above their weight", "region": "ai-and-ml", "placement": "homed", "status": "yellow", "x": 19.381, "y": 41.883, "z": -7.149, "kind": "article", "date": "2025-01-01", "date_precision": "month", "summary": "Distillation and better data let 3B-parameter models match much larger ones on narrow tasks, which makes on-device assistants practical.", "entities": ["language models", "distillation", "on-device ai"], "entity_paths": ["ai-and-ml"], "home_path": "ai-and-ml", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=language%20models"]}, {"id": "card_demo_002", "title": "Recipe generator that only uses what is in the fridge", "region": "ai-and-ml", "placement": "bridge", "status": "blue", "x": 22.975, "y": 42.496, "z": 13.606, "kind": "idea", "date": "2023-09-01", "date_precision": "month", "summary": "Photograph the fridge shelves, detect ingredients, and generate three recipes ranked by how many items are about to expire.", "entities": ["computer vision", "recipes", "food waste"], "entity_paths": ["ai-and-ml", "food-and-culture"], "home_path": "ai-and-ml", "touches": ["food-and-culture"], "body_text": "Photograph the fridge shelves, detect ingredients, and generate three recipes ranked by how many items are about to expire."}, {"id": "card_demo_003", "title": "Retrieval beats fine-tuning for fast-changing facts", "region": "ai-and-ml", "placement": "homed", "status": "blue", "x": 19.199, "y": 47.612, "z": 0.126, "kind": "article", "date": "2024-11-01", "date_precision": "month", "summary": "Keeping knowledge in a searchable store and retrieving it at question time is cheaper and fresher than retraining a model every month.", "entities": ["retrieval", "language models", "knowledge bases"], "entity_paths": ["ai-and-ml"], "home_path": "ai-and-ml", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=retrieval"]}, {"id": "card_demo_004", "title": "Board-game AI that explains its moves like a coach", "region": "ai-and-ml", "placement": "bridge", "status": "blue", "x": 0.729, "y": 26.901, "z": -7.591, "kind": "idea", "date": "2025-06-01", "date_precision": "month", "summary": "Instead of just playing well, the agent narrates why a move is good in plain language, tuned to the opponent's skill level.", "entities": ["game ai", "explainability", "coaching"], "entity_paths": ["ai-and-ml", "games-and-play"], "home_path": "ai-and-ml", "touches": ["games-and-play"], "body_text": "Instead of just playing well, the agent narrates why a move is good in plain language, tuned to the opponent's skill level."}, {"id": "card_demo_005", "title": "Detect bird species from a balcony microphone", "region": "ai-and-ml", "placement": "bridge", "status": "blue", "x": 31.236, "y": 25.239, "z": -11.944, "kind": "idea", "date": "2022-05-01", "date_precision": "month", "summary": "Run a small audio classifier on a cheap microcontroller and log which birds visit, by hour and season.", "entities": ["audio classification", "birds", "microcontrollers"], "entity_paths": ["ai-and-ml", "hardware-and-iot"], "home_path": "ai-and-ml", "touches": ["hardware-and-iot"], "body_text": "Run a small audio classifier on a cheap microcontroller and log which birds visit, by hour and season."}, {"id": "card_demo_006", "title": "Interpretability: reading features inside a neural network", "region": "ai-and-ml", "placement": "homed", "status": "blue", "x": 16.006, "y": 32.146, "z": -14.947, "kind": "article", "date": "2025-08-01", "date_precision": "month", "summary": "Researchers can now locate internal features that switch on for specific concepts, which helps explain and steer model behaviour.", "entities": ["interpretability", "neural networks", "ai safety"], "entity_paths": ["ai-and-ml"], "home_path": "ai-and-ml", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=interpretability"]}, {"id": "card_demo_007", "title": "Handwriting-to-font from ten sample words", "region": "ai-and-ml", "placement": "bridge", "status": "blue", "x": 13.184, "y": 34.549, "z": -18.146, "kind": "idea", "date": "2021-02-01", "date_precision": "month", "summary": "Write ten words on paper, photograph them, and generate a full personal font with consistent letter spacing.", "entities": ["generative models", "typography", "handwriting"], "entity_paths": ["ai-and-ml", "creative-arts"], "home_path": "ai-and-ml", "touches": ["creative-arts"], "body_text": "Write ten words on paper, photograph them, and generate a full personal font with consistent letter spacing."}, {"id": "card_demo_008", "title": "Doorbell that plays a different chime per visitor", "region": "hardware-and-iot", "placement": "bridge", "status": "blue", "x": 18.23, "y": 5.283, "z": -59.977, "kind": "idea", "date": "2023-04-01", "date_precision": "month", "summary": "An ESP32 recognises phones nearby and picks a chime per regular visitor, so you know who is at the door before you look.", "entities": ["esp32", "home automation", "sound"], "entity_paths": ["hardware-and-iot", "home-and-living"], "home_path": "hardware-and-iot", "touches": ["home-and-living"], "body_text": "An ESP32 recognises phones nearby and picks a chime per regular visitor, so you know who is at the door before you look."}, {"id": "card_demo_009", "title": "3D-printed modular lighthouse lamp", "region": "hardware-and-iot", "placement": "bridge", "status": "blue", "x": 22.125, "y": 12.117, "z": -45.923, "kind": "idea", "date": "2022-10-01", "date_precision": "month", "summary": "A stack of printed rings around an LED strip that rotates a beam slowly across the ceiling, like a lighthouse at night.", "entities": ["3d printing", "led", "lamps"], "entity_paths": ["hardware-and-iot", "creative-arts"], "home_path": "hardware-and-iot", "touches": ["creative-arts"], "body_text": "A stack of printed rings around an LED strip that rotates a beam slowly across the ceiling, like a lighthouse at night."}, {"id": "card_demo_010", "title": "Raspberry Pi as a quiet home server", "region": "hardware-and-iot", "placement": "bridge", "status": "blue", "x": 22.878, "y": -3.74, "z": -43.445, "kind": "article", "date": "2024-06-01", "date_precision": "month", "summary": "A low-power single-board computer can run backups, a media library and home automation 24/7 for a few dollars of electricity a year.", "entities": ["raspberry pi", "self-hosting", "low power"], "entity_paths": ["hardware-and-iot", "software-and-devops"], "home_path": "hardware-and-iot", "touches": ["software-and-devops"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=raspberry%20pi"]}, {"id": "card_demo_011", "title": "Soil sensor network for a community garden", "region": "hardware-and-iot", "placement": "bridge", "status": "blue", "x": 28.884, "y": -1.603, "z": -27.877, "kind": "idea", "date": "2025-02-01", "date_precision": "month", "summary": "Solar-powered moisture sensors report to a shared dashboard so volunteers water only the beds that need it.", "entities": ["sensors", "gardening", "solar"], "entity_paths": ["hardware-and-iot", "travel-and-outdoors"], "home_path": "hardware-and-iot", "touches": ["travel-and-outdoors"], "body_text": "Solar-powered moisture sensors report to a shared dashboard so volunteers water only the beds that need it."}, {"id": "card_demo_012", "title": "Mechanical keyboard with a tiny e-ink status line", "region": "hardware-and-iot", "placement": "homed", "status": "blue", "x": 41.461, "y": 10.579, "z": -39.952, "kind": "idea", "date": "2021-07-01", "date_precision": "month", "summary": "A strip of e-ink above the keys shows the active layer, the time and the next meeting, with no backlight drain.", "entities": ["keyboards", "e-ink", "desk setup"], "entity_paths": ["hardware-and-iot"], "home_path": "hardware-and-iot", "touches": [], "body_text": "A strip of e-ink above the keys shows the active layer, the time and the next meeting, with no backlight drain."}, {"id": "card_demo_013", "title": "Designing 3D prints that need no supports", "region": "hardware-and-iot", "placement": "homed", "status": "blue", "x": 40.457, "y": 7.038, "z": -43.034, "kind": "article", "date": "2023-12-01", "date_precision": "month", "summary": "Chamfers instead of overhangs, teardrop holes and splitting parts along flat faces remove most of the need for print supports.", "entities": ["3d printing", "design for manufacturing"], "entity_paths": ["hardware-and-iot"], "home_path": "hardware-and-iot", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=3d%20printing"]}, {"id": "card_demo_014", "title": "Pet feeder that logs how fast the cat eats", "region": "hardware-and-iot", "placement": "bridge", "status": "blue", "x": 24.313, "y": -0.598, "z": 4.514, "kind": "idea", "date": "2024-09-01", "date_precision": "month", "summary": "A load cell under the bowl tracks eating speed, an early sign of dental or health trouble in older pets.", "entities": ["load cells", "pets", "health tracking"], "entity_paths": ["hardware-and-iot", "health-and-body"], "home_path": "hardware-and-iot", "touches": ["health-and-body"], "body_text": "A load cell under the bowl tracks eating speed, an early sign of dental or health trouble in older pets."}, {"id": "card_demo_015", "title": "Containers explained with shipping boxes", "region": "software-and-devops", "placement": "homed", "status": "yellow", "x": 8.564, "y": -22.8, "z": -40.71, "kind": "article", "date": "2024-02-01", "date_precision": "month", "summary": "Packaging an app with everything it needs, so it runs the same on any machine, is the same idea as a standard shipping container.", "entities": ["docker", "containers", "analogies"], "entity_paths": ["software-and-devops"], "home_path": "software-and-devops", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=docker"]}, {"id": "card_demo_016", "title": "Terminal dashboard for the whole house", "region": "software-and-devops", "placement": "bridge", "status": "blue", "x": 16.601, "y": -6.463, "z": -36.907, "kind": "idea", "date": "2023-06-01", "date_precision": "month", "summary": "One command shows server health, backups, plant moisture and the weather, refreshed every minute in a terminal window.", "entities": ["cli", "dashboards", "home lab"], "entity_paths": ["software-and-devops", "hardware-and-iot"], "home_path": "software-and-devops", "touches": ["hardware-and-iot"], "body_text": "One command shows server health, backups, plant moisture and the weather, refreshed every minute in a terminal window."}, {"id": "card_demo_017", "title": "Git history as a city skyline", "region": "software-and-devops", "placement": "bridge", "status": "blue", "x": -1.149, "y": -12.455, "z": -39.041, "kind": "idea", "date": "2025-03-01", "date_precision": "month", "summary": "Render a repository's history as buildings: each file a tower, each commit adds a floor, so you can see where the code grew.", "entities": ["git", "visualization", "generative art"], "entity_paths": ["software-and-devops", "creative-arts"], "home_path": "software-and-devops", "touches": ["creative-arts"], "body_text": "Render a repository's history as buildings: each file a tower, each commit adds a floor, so you can see where the code grew."}, {"id": "card_demo_018", "title": "Backups are only real once you have restored one", "region": "software-and-devops", "placement": "homed", "status": "blue", "x": 8.152, "y": -24.489, "z": -40.312, "kind": "article", "date": "2022-08-01", "date_precision": "month", "summary": "A backup you have never restored is a hope, not a plan. Schedule a test restore the same way you schedule the backup.", "entities": ["backups", "reliability"], "entity_paths": ["software-and-devops"], "home_path": "software-and-devops", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=backups"]}, {"id": "card_demo_019", "title": "Static site that rebuilds when you email it", "region": "software-and-devops", "placement": "homed", "status": "blue", "x": 12.886, "y": -20.265, "z": -49.813, "kind": "idea", "date": "2024-12-01", "date_precision": "month", "summary": "Send an email to a dedicated address and the site regenerates with the message as a new post, no admin panel needed.", "entities": ["static sites", "email", "automation"], "entity_paths": ["software-and-devops"], "home_path": "software-and-devops", "touches": [], "body_text": "Send an email to a dedicated address and the site regenerates with the message as a new post, no admin panel needed."}, {"id": "card_demo_020", "title": "Local-first apps keep working offline", "region": "software-and-devops", "placement": "homed", "status": "blue", "x": 15.718, "y": -34.961, "z": -35.492, "kind": "article", "date": "2025-05-01", "date_precision": "month", "summary": "Storing data on the device first and syncing later makes apps fast and resilient, at the cost of harder conflict handling.", "entities": ["local-first", "sync", "offline"], "entity_paths": ["software-and-devops"], "home_path": "software-and-devops", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=local-first"]}, {"id": "card_demo_021", "title": "Status page for the family's shared services", "region": "software-and-devops", "placement": "bridge", "status": "blue", "x": 11.955, "y": -29.187, "z": -25.271, "kind": "idea", "date": "2021-11-01", "date_precision": "month", "summary": "A tiny page that answers 'is the internet broken or is it just me?' for everyone in the house.", "entities": ["monitoring", "home lab"], "entity_paths": ["software-and-devops", "people-and-society"], "home_path": "software-and-devops", "touches": ["people-and-society"], "body_text": "A tiny page that answers 'is the internet broken or is it just me?' for everyone in the house."}, {"id": "card_demo_022", "title": "Why the sky is blue but sunsets are red", "region": "science-and-physics", "placement": "homed", "status": "blue", "x": -46.301, "y": -28.059, "z": 11.591, "kind": "article", "date": "2023-03-01", "date_precision": "month", "summary": "Shorter wavelengths scatter more in the atmosphere; at sunset, light crosses more air and the blue is scattered away before it reaches us.", "entities": ["optics", "atmosphere"], "entity_paths": ["science-and-physics"], "home_path": "science-and-physics", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=optics"]}, {"id": "card_demo_023", "title": "Mycelium networks share nutrients between trees", "region": "science-and-physics", "placement": "bridge", "status": "blue", "x": -34.144, "y": -35.094, "z": 7.594, "kind": "article", "date": "2024-07-01", "date_precision": "month", "summary": "Fungal threads connect tree roots underground and move water and nutrients between them, sometimes from old trees to seedlings.", "entities": ["mycelium", "forests", "biology"], "entity_paths": ["science-and-physics", "travel-and-outdoors"], "home_path": "science-and-physics", "touches": ["travel-and-outdoors"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=mycelium"]}, {"id": "card_demo_024", "title": "Pendulum wave sculpture for a stairwell", "region": "science-and-physics", "placement": "bridge", "status": "blue", "x": -38.709, "y": -6.022, "z": 2.204, "kind": "idea", "date": "2022-01-01", "date_precision": "month", "summary": "Fifteen pendulums of slightly different lengths fall in and out of sync, drawing snakes and spirals as people walk past.", "entities": ["pendulums", "kinetic art", "physics demos"], "entity_paths": ["science-and-physics", "creative-arts"], "home_path": "science-and-physics", "touches": ["creative-arts"], "body_text": "Fifteen pendulums of slightly different lengths fall in and out of sync, drawing snakes and spirals as people walk past."}, {"id": "card_demo_025", "title": "How lighthouses used Fresnel lenses", "region": "science-and-physics", "placement": "bridge", "status": "blue", "x": -17.342, "y": -23.887, "z": -0.126, "kind": "article", "date": "2025-04-01", "date_precision": "month", "summary": "Concentric glass rings bend light into a single beam visible for kilometres, using far less glass than a solid lens.", "entities": ["optics", "lighthouses", "history of science"], "entity_paths": ["science-and-physics", "hardware-and-iot"], "home_path": "science-and-physics", "touches": ["hardware-and-iot"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=optics"]}, {"id": "card_demo_026", "title": "Bioluminescence: how deep-sea animals make light", "region": "science-and-physics", "placement": "bridge", "status": "blue", "x": -33.103, "y": -30.411, "z": 18.871, "kind": "article", "date": "2021-05-01", "date_precision": "month", "summary": "A chemical reaction between luciferin and an enzyme produces cold blue light, used for hunting, hiding and signalling.", "entities": ["bioluminescence", "ocean", "biology"], "entity_paths": ["science-and-physics", "travel-and-outdoors"], "home_path": "science-and-physics", "touches": ["travel-and-outdoors"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=bioluminescence"]}, {"id": "card_demo_027", "title": "Kitchen experiments that teach chemistry", "region": "science-and-physics", "placement": "bridge", "status": "blue", "x": -27.968, "y": -12.428, "z": 21.418, "kind": "idea", "date": "2024-10-01", "date_precision": "month", "summary": "Red cabbage pH indicator, salt crystal gardens and baking-soda volcanoes as a weekend chemistry course for kids.", "entities": ["chemistry", "education", "kitchen"], "entity_paths": ["science-and-physics", "food-and-culture"], "home_path": "science-and-physics", "touches": ["food-and-culture"], "body_text": "Red cabbage pH indicator, salt crystal gardens and baking-soda volcanoes as a weekend chemistry course for kids."}, {"id": "card_demo_028", "title": "The physics of a perfect skipping stone", "region": "science-and-physics", "placement": "bridge", "status": "blue", "x": -53.638, "y": -16.395, "z": 10.63, "kind": "article", "date": "2023-08-01", "date_precision": "month", "summary": "A flat stone thrown at about 20 degrees with plenty of spin skips the most times, according to high-speed camera studies.", "entities": ["fluid dynamics", "play"], "entity_paths": ["science-and-physics", "games-and-play"], "home_path": "science-and-physics", "touches": ["games-and-play"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=fluid%20dynamics"]}, {"id": "card_demo_029", "title": "Reading nook built into a staircase", "region": "home-and-living", "placement": "homed", "status": "blue", "x": -30.504, "y": -5.425, "z": -56.146, "kind": "idea", "date": "2024-04-01", "date_precision": "month", "summary": "Turn the space under the stairs into a padded nook with a warm lamp, a small shelf and a door that closes.", "entities": ["interior design", "reading", "small spaces"], "entity_paths": ["home-and-living"], "home_path": "home-and-living", "touches": [], "body_text": "Turn the space under the stairs into a padded nook with a warm lamp, a small shelf and a door that closes."}, {"id": "card_demo_030", "title": "Kitchen drawer for everything that has no home", "region": "home-and-living", "placement": "homed", "status": "blue", "x": -35.654, "y": -7.392, "z": -61.906, "kind": "idea", "date": "2022-03-01", "date_precision": "month", "summary": "One drawer with labelled compartments for batteries, tape, chargers and keys, so the rest of the house stays tidy.", "entities": ["organisation", "kitchen"], "entity_paths": ["home-and-living"], "home_path": "home-and-living", "touches": [], "body_text": "One drawer with labelled compartments for batteries, tape, chargers and keys, so the rest of the house stays tidy."}, {"id": "card_demo_031", "title": "Warm lighting makes small rooms feel larger", "region": "home-and-living", "placement": "bridge", "status": "blue", "x": 5.135, "y": -4.799, "z": -49.327, "kind": "article", "date": "2025-07-01", "date_precision": "month", "summary": "Layered, warm light at different heights softens corners and makes a small room feel deeper than a single ceiling light.", "entities": ["lighting", "interior design"], "entity_paths": ["home-and-living", "hardware-and-iot"], "home_path": "home-and-living", "touches": ["hardware-and-iot"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=lighting"]}, {"id": "card_demo_032", "title": "Seasonal swap shelf for the building lobby", "region": "home-and-living", "placement": "bridge", "status": "blue", "x": -15.402, "y": -7.464, "z": -35.456, "kind": "idea", "date": "2023-11-01", "date_precision": "month", "summary": "A shelf where neighbours leave and take books, tools and toys, refreshed with a theme each season.", "entities": ["community", "sharing", "reuse"], "entity_paths": ["home-and-living", "people-and-society"], "home_path": "home-and-living", "touches": ["people-and-society"], "body_text": "A shelf where neighbours leave and take books, tools and toys, refreshed with a theme each season."}, {"id": "card_demo_033", "title": "Window herb garden with a drip timer", "region": "home-and-living", "placement": "bridge", "status": "blue", "x": -24.678, "y": 3.577, "z": -35.168, "kind": "idea", "date": "2021-09-01", "date_precision": "month", "summary": "A narrow rail planter with a small reservoir and a timer keeps basil and mint alive through a week away.", "entities": ["gardening", "herbs", "automation"], "entity_paths": ["home-and-living", "food-and-culture"], "home_path": "home-and-living", "touches": ["food-and-culture"], "body_text": "A narrow rail planter with a small reservoir and a timer keeps basil and mint alive through a week away."}, {"id": "card_demo_034", "title": "Decluttering by category, not by room", "region": "home-and-living", "placement": "homed", "status": "blue", "x": -25.53, "y": 6.02, "z": -58.237, "kind": "article", "date": "2024-01-01", "date_precision": "month", "summary": "Gathering every item of one kind in one place shows how much you really own and makes it easier to let things go.", "entities": ["decluttering", "habits"], "entity_paths": ["home-and-living"], "home_path": "home-and-living", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=decluttering"]}, {"id": "card_demo_035", "title": "Sound-dampening panels printed with wave patterns", "region": "home-and-living", "placement": "bridge", "status": "blue", "x": -16.631, "y": -0.502, "z": -51.628, "kind": "idea", "date": "2025-09-01", "date_precision": "month", "summary": "Felt panels shaped by printed molds absorb echo in a home office and double as wall art.", "entities": ["acoustics", "3d printing", "home office"], "entity_paths": ["home-and-living", "hardware-and-iot"], "home_path": "home-and-living", "touches": ["hardware-and-iot"], "body_text": "Felt panels shaped by printed molds absorb echo in a home office and double as wall art."}, {"id": "card_demo_036", "title": "Short story told only through receipts", "region": "creative-arts", "placement": "homed", "status": "blue", "x": -5.001, "y": 23.929, "z": -47.656, "kind": "idea", "date": "2023-01-01", "date_precision": "month", "summary": "A relationship told through a year of shop receipts found in a coat pocket: dates, items and handwritten notes on the back.", "entities": ["fiction", "storytelling", "found objects"], "entity_paths": ["creative-arts"], "home_path": "creative-arts", "touches": [], "body_text": "A relationship told through a year of shop receipts found in a coat pocket: dates, items and handwritten notes on the back."}, {"id": "card_demo_037", "title": "Costume armour from foam and a 3D-printed core", "region": "creative-arts", "placement": "bridge", "status": "blue", "x": 9.217, "y": 17.012, "z": -53.616, "kind": "idea", "date": "2024-08-01", "date_precision": "month", "summary": "Lightweight armour pieces with printed joints and EVA foam plates, painted to look like weathered metal.", "entities": ["costume making", "foam", "3d printing"], "entity_paths": ["creative-arts", "hardware-and-iot"], "home_path": "creative-arts", "touches": ["hardware-and-iot"], "body_text": "Lightweight armour pieces with printed joints and EVA foam plates, painted to look like weathered metal."}, {"id": "card_demo_038", "title": "The rule of thirds, and when to break it", "region": "creative-arts", "placement": "homed", "status": "red", "x": 7.74, "y": 24.268, "z": -55.201, "kind": "article", "date": "2022-06-01", "date_precision": "month", "summary": "Placing a subject off-centre creates tension and movement, but a centred subject can feel calm, formal or confrontational.", "entities": ["photography", "composition"], "entity_paths": ["creative-arts"], "home_path": "creative-arts", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=photography"]}, {"id": "card_demo_039", "title": "Album where each song is a different city at 4 a.m.", "region": "creative-arts", "placement": "bridge", "status": "blue", "x": -0.819, "y": 9.756, "z": -19.114, "kind": "idea", "date": "2025-10-01", "date_precision": "month", "summary": "Field recordings of empty streets layered under quiet piano, one track per city, recorded on trips.", "entities": ["music", "field recording", "cities"], "entity_paths": ["creative-arts", "travel-and-outdoors"], "home_path": "creative-arts", "touches": ["travel-and-outdoors"], "body_text": "Field recordings of empty streets layered under quiet piano, one track per city, recorded on trips."}, {"id": "card_demo_040", "title": "Comic about a lighthouse keeper who collects lost messages", "region": "creative-arts", "placement": "homed", "status": "blue", "x": -3.99, "y": 19.903, "z": -54.633, "kind": "idea", "date": "2021-03-01", "date_precision": "month", "summary": "Every bottle that washes up holds a message; the keeper answers each one and leaves the reply for the tide.", "entities": ["comics", "lighthouses", "storytelling"], "entity_paths": ["creative-arts"], "home_path": "creative-arts", "touches": [], "body_text": "Every bottle that washes up holds a message; the keeper answers each one and leaves the reply for the tide."}, {"id": "card_demo_041", "title": "Improv rules that work in meetings", "region": "creative-arts", "placement": "bridge", "status": "blue", "x": -17.763, "y": 31.876, "z": -23.793, "kind": "article", "date": "2023-07-01", "date_precision": "month", "summary": "'Yes, and' builds on an idea instead of blocking it, which keeps brainstorms moving before anyone starts judging.", "entities": ["improv", "creativity", "teamwork"], "entity_paths": ["creative-arts", "business-and-finance"], "home_path": "creative-arts", "touches": ["business-and-finance"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=improv"]}, {"id": "card_demo_042", "title": "Stop-motion film made with kitchen utensils", "region": "creative-arts", "placement": "bridge", "status": "blue", "x": -3.262, "y": 27.986, "z": -36.905, "kind": "idea", "date": "2024-05-01", "date_precision": "month", "summary": "Spoons and whisks as characters in a short silent film, lit by the oven light and a phone torch.", "entities": ["stop motion", "animation", "kitchen"], "entity_paths": ["creative-arts", "food-and-culture"], "home_path": "creative-arts", "touches": ["food-and-culture"], "body_text": "Spoons and whisks as characters in a short silent film, lit by the oven light and a phone torch."}, {"id": "card_demo_043", "title": "Generative posters from weather data", "region": "creative-arts", "placement": "bridge", "status": "blue", "x": -13.897, "y": 8.347, "z": -26.453, "kind": "idea", "date": "2022-12-01", "date_precision": "month", "summary": "Each day's temperature, wind and rain drive the shapes and colours of a poster, printed once a month as a calendar.", "entities": ["generative art", "weather", "data visualization"], "entity_paths": ["creative-arts", "science-and-physics"], "home_path": "creative-arts", "touches": ["science-and-physics"], "body_text": "Each day's temperature, wind and rain drive the shapes and colours of a poster, printed once a month as a calendar."}, {"id": "card_demo_044", "title": "Tool library subscription for a neighbourhood", "region": "business-and-finance", "placement": "bridge", "status": "blue", "x": -7.657, "y": 13.658, "z": 36.946, "kind": "idea", "date": "2024-03-01", "date_precision": "month", "summary": "A monthly membership to borrow drills, ladders and pressure washers from a shared garage instead of buying them.", "entities": ["sharing economy", "subscriptions", "community"], "entity_paths": ["business-and-finance", "people-and-society"], "home_path": "business-and-finance", "touches": ["people-and-society"], "body_text": "A monthly membership to borrow drills, ladders and pressure washers from a shared garage instead of buying them."}, {"id": "card_demo_045", "title": "Pricing anchors: why the middle option sells", "region": "business-and-finance", "placement": "bridge", "status": "yellow", "x": 4.926, "y": 22.968, "z": 17.334, "kind": "article", "date": "2023-05-01", "date_precision": "month", "summary": "Placing a premium option next to a standard one makes the standard look like good value, and most buyers choose it.", "entities": ["pricing", "behavioural economics"], "entity_paths": ["business-and-finance", "people-and-society"], "home_path": "business-and-finance", "touches": ["people-and-society"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=pricing"]}, {"id": "card_demo_046", "title": "Pop-up repair café with paid apprenticeships", "region": "business-and-finance", "placement": "bridge", "status": "blue", "x": -31.748, "y": 10.748, "z": 1.777, "kind": "idea", "date": "2025-01-01", "date_precision": "month", "summary": "Volunteers fix toasters and bikes while apprentices learn the trade, funded by small repair fees and sponsors.", "entities": ["repair", "social enterprise", "skills"], "entity_paths": ["business-and-finance", "home-and-living"], "home_path": "business-and-finance", "touches": ["home-and-living"], "body_text": "Volunteers fix toasters and bikes while apprentices learn the trade, funded by small repair fees and sponsors."}, {"id": "card_demo_047", "title": "Compound interest explained with a snowball", "region": "business-and-finance", "placement": "homed", "status": "blue", "x": -36.176, "y": 41.004, "z": 19.827, "kind": "article", "date": "2022-02-01", "date_precision": "month", "summary": "Money grows on its own past growth, like a snowball rolling downhill; starting early matters more than starting big.", "entities": ["personal finance", "compound interest"], "entity_paths": ["business-and-finance"], "home_path": "business-and-finance", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=personal%20finance"]}, {"id": "card_demo_048", "title": "Subscription box of local hot sauces", "region": "business-and-finance", "placement": "bridge", "status": "blue", "x": -17.661, "y": 22.772, "z": 45.798, "kind": "idea", "date": "2024-11-01", "date_precision": "month", "summary": "Each month, three small-batch sauces from one region, with the story of the people who make them.", "entities": ["subscriptions", "food business", "hot sauce"], "entity_paths": ["business-and-finance", "food-and-culture"], "home_path": "business-and-finance", "touches": ["food-and-culture"], "body_text": "Each month, three small-batch sauces from one region, with the story of the people who make them."}, {"id": "card_demo_049", "title": "Customer lifetime value in plain words", "region": "business-and-finance", "placement": "homed", "status": "blue", "x": -32.759, "y": 45.2, "z": 21.564, "kind": "article", "date": "2025-06-01", "date_precision": "month", "summary": "How much a customer is worth over the whole relationship, not one purchase, and why that changes how much to spend finding them.", "entities": ["marketing", "customer value"], "entity_paths": ["business-and-finance"], "home_path": "business-and-finance", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=marketing"]}, {"id": "card_demo_050", "title": "Marketplace for renting costumes between cosplayers", "region": "business-and-finance", "placement": "bridge", "status": "blue", "x": -23.403, "y": 30.253, "z": 2.815, "kind": "idea", "date": "2021-08-01", "date_precision": "month", "summary": "Rent out finished costumes for photo shoots and conventions, with deposits and a cleaning fee built in.", "entities": ["marketplaces", "costumes", "rentals"], "entity_paths": ["business-and-finance", "creative-arts"], "home_path": "business-and-finance", "touches": ["creative-arts"], "body_text": "Rent out finished costumes for photo shoots and conventions, with deposits and a cleaning fee built in."}, {"id": "card_demo_051", "title": "The strength of weak ties", "region": "people-and-society", "placement": "bridge", "status": "blue", "x": 26.926, "y": -9.349, "z": 15.931, "kind": "article", "date": "2024-02-01", "date_precision": "month", "summary": "Acquaintances, not close friends, bring most new job leads and ideas, because they connect you to different circles.", "entities": ["social networks", "sociology"], "entity_paths": ["people-and-society", "business-and-finance"], "home_path": "people-and-society", "touches": ["business-and-finance"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=social%20networks"]}, {"id": "card_demo_052", "title": "Dinner where every guest brings a question, not a dish", "region": "people-and-society", "placement": "bridge", "status": "blue", "x": 30.96, "y": -5.461, "z": 38.333, "kind": "idea", "date": "2023-10-01", "date_precision": "month", "summary": "Each guest brings one question they have always wanted to ask a stranger; questions are drawn from a bowl between courses.", "entities": ["conversation", "hosting", "community"], "entity_paths": ["people-and-society", "food-and-culture"], "home_path": "people-and-society", "touches": ["food-and-culture"], "body_text": "Each guest brings one question they have always wanted to ask a stranger; questions are drawn from a bowl between courses."}, {"id": "card_demo_053", "title": "Why we remember unfinished tasks", "region": "people-and-society", "placement": "bridge", "status": "blue", "x": 34.723, "y": -6.584, "z": 0.706, "kind": "article", "date": "2025-02-01", "date_precision": "month", "summary": "Interrupted tasks stay active in memory longer than finished ones, which is why a cliffhanger keeps you watching.", "entities": ["psychology", "memory", "attention"], "entity_paths": ["people-and-society", "creative-arts"], "home_path": "people-and-society", "touches": ["creative-arts"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=psychology"]}, {"id": "card_demo_054", "title": "Letters to future neighbours left in the walls", "region": "people-and-society", "placement": "bridge", "status": "blue", "x": 25.714, "y": -21.341, "z": -2.474, "kind": "idea", "date": "2022-04-01", "date_precision": "month", "summary": "During renovations, leave a sealed letter about the building's history for whoever opens the wall next.", "entities": ["time capsules", "community", "history"], "entity_paths": ["people-and-society", "home-and-living"], "home_path": "people-and-society", "touches": ["home-and-living"], "body_text": "During renovations, leave a sealed letter about the building's history for whoever opens the wall next."}, {"id": "card_demo_055", "title": "Learning a language through song lyrics", "region": "people-and-society", "placement": "bridge", "status": "orange", "x": 33.941, "y": -12.259, "z": 4.644, "kind": "article", "date": "2021-06-01", "date_precision": "month", "summary": "Melody makes phrases stick; singing along trains pronunciation and rhythm before grammar makes sense.", "entities": ["language learning", "music", "memory"], "entity_paths": ["people-and-society", "creative-arts"], "home_path": "people-and-society", "touches": ["creative-arts"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=language%20learning"]}, {"id": "card_demo_056", "title": "Skill swap night at the local library", "region": "people-and-society", "placement": "bridge", "status": "blue", "x": 14.006, "y": -6.971, "z": 10.615, "kind": "idea", "date": "2024-12-01", "date_precision": "month", "summary": "People teach each other one small skill in fifteen minutes: knots, bread, spreadsheets, a card trick.", "entities": ["skill sharing", "libraries", "learning"], "entity_paths": ["people-and-society", "games-and-play"], "home_path": "people-and-society", "touches": ["games-and-play"], "body_text": "People teach each other one small skill in fifteen minutes: knots, bread, spreadsheets, a card trick."}, {"id": "card_demo_057", "title": "Map of every bakery that makes a regional bread", "region": "food-and-culture", "placement": "bridge", "status": "blue", "x": 22.424, "y": -5.437, "z": 41.825, "kind": "idea", "date": "2023-02-01", "date_precision": "month", "summary": "An interactive map of bakeries keeping regional breads alive, with a photo of each loaf.", "entities": ["bread", "maps", "food heritage"], "entity_paths": ["food-and-culture", "travel-and-outdoors"], "home_path": "food-and-culture", "touches": ["travel-and-outdoors"], "body_text": "An interactive map of bakeries keeping regional breads alive, with a photo of each loaf."}, {"id": "card_demo_058", "title": "Fermentation is controlled spoilage", "region": "food-and-culture", "placement": "bridge", "status": "blue", "x": 4.387, "y": 0.502, "z": 43.584, "kind": "article", "date": "2024-09-01", "date_precision": "month", "summary": "Kimchi, sourdough and yogurt all let friendly microbes win the race against the harmful ones.", "entities": ["fermentation", "microbiology"], "entity_paths": ["food-and-culture", "science-and-physics"], "home_path": "food-and-culture", "touches": ["science-and-physics"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=fermentation"]}, {"id": "card_demo_059", "title": "Dessert menu inspired by the periodic table", "region": "food-and-culture", "placement": "bridge", "status": "blue", "x": 2.028, "y": 4.578, "z": 33.09, "kind": "idea", "date": "2025-04-01", "date_precision": "month", "summary": "Each dessert built around one element: a copper-pan caramel, iron-rich chocolate, a sodium-forward salted tart.", "entities": ["desserts", "chemistry", "menus"], "entity_paths": ["food-and-culture", "science-and-physics"], "home_path": "food-and-culture", "touches": ["science-and-physics"], "body_text": "Each dessert built around one element: a copper-pan caramel, iron-rich chocolate, a sodium-forward salted tart."}, {"id": "card_demo_060", "title": "The Maillard reaction, why browned food tastes better", "region": "food-and-culture", "placement": "bridge", "status": "blue", "x": 0.48, "y": -2.25, "z": 43.43, "kind": "article", "date": "2022-09-01", "date_precision": "month", "summary": "Proteins and sugars react above about 140 °C, creating hundreds of flavour compounds in crusts and seared meat.", "entities": ["cooking science", "flavour"], "entity_paths": ["food-and-culture", "science-and-physics"], "home_path": "food-and-culture", "touches": ["science-and-physics"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=cooking%20science"]}, {"id": "card_demo_061", "title": "Cookbook of grandparents' recipes from every neighbour", "region": "food-and-culture", "placement": "bridge", "status": "blue", "x": 30.196, "y": 8.219, "z": 39.947, "kind": "idea", "date": "2021-12-01", "date_precision": "month", "summary": "Collect one family recipe from each household on the street, with the story behind it.", "entities": ["recipes", "community", "oral history"], "entity_paths": ["food-and-culture", "people-and-society"], "home_path": "food-and-culture", "touches": ["people-and-society"], "body_text": "Collect one family recipe from each household on the street, with the story behind it."}, {"id": "card_demo_062", "title": "Tea tasting flight paired with short poems", "region": "food-and-culture", "placement": "bridge", "status": "blue", "x": 21.411, "y": 24.014, "z": 13.501, "kind": "idea", "date": "2024-06-01", "date_precision": "month", "summary": "Five teas, each paired with a four-line poem about where the leaves grew.", "entities": ["tea", "poetry", "tasting"], "entity_paths": ["food-and-culture", "creative-arts"], "home_path": "food-and-culture", "touches": ["creative-arts"], "body_text": "Five teas, each paired with a four-line poem about where the leaves grew."}, {"id": "card_demo_063", "title": "Street food as a city's real menu", "region": "food-and-culture", "placement": "bridge", "status": "red", "x": 18.099, "y": -10.862, "z": 48.691, "kind": "article", "date": "2025-11-01", "date_precision": "month", "summary": "Night markets and food trucks show what a city actually eats, often better than its famous restaurants.", "entities": ["street food", "cities", "travel"], "entity_paths": ["food-and-culture", "travel-and-outdoors"], "home_path": "food-and-culture", "touches": ["travel-and-outdoors"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=street%20food"]}, {"id": "card_demo_064", "title": "Co-op board game about keeping lighthouses lit", "region": "games-and-play", "placement": "bridge", "status": "blue", "x": -37.465, "y": 10.534, "z": -24.836, "kind": "idea", "date": "2023-06-01", "date_precision": "month", "summary": "Players share fuel and repair crews across a storm-hit coast; if any light goes out, a ship is lost.", "entities": ["board games", "co-op", "lighthouses"], "entity_paths": ["games-and-play", "creative-arts"], "home_path": "games-and-play", "touches": ["creative-arts"], "body_text": "Players share fuel and repair crews across a storm-hit coast; if any light goes out, a ship is lost."}, {"id": "card_demo_065", "title": "Escape room built from a city's real history", "region": "games-and-play", "placement": "bridge", "status": "blue", "x": -28.065, "y": 6.94, "z": 5.629, "kind": "idea", "date": "2024-07-01", "date_precision": "month", "summary": "Puzzles use real archival maps and newspaper clippings, so solving the room teaches local history.", "entities": ["escape rooms", "history", "puzzles"], "entity_paths": ["games-and-play", "people-and-society"], "home_path": "games-and-play", "touches": ["people-and-society"], "body_text": "Puzzles use real archival maps and newspaper clippings, so solving the room teaches local history."}, {"id": "card_demo_066", "title": "Why games feel fair: hidden luck mitigation", "region": "games-and-play", "placement": "bridge", "status": "blue", "x": -21.759, "y": 11.361, "z": -12.172, "kind": "article", "date": "2022-11-01", "date_precision": "month", "summary": "Many games quietly bend randomness in the player's favour, because true randomness feels unfair to people.", "entities": ["game design", "probability", "psychology"], "entity_paths": ["games-and-play", "people-and-society"], "home_path": "games-and-play", "touches": ["people-and-society"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=game%20design"]}, {"id": "card_demo_067", "title": "Card game where the rules change each round", "region": "games-and-play", "placement": "homed", "status": "blue", "x": -51.309, "y": 14.721, "z": -12.137, "kind": "idea", "date": "2025-08-01", "date_precision": "month", "summary": "Each round reveals a new rule card that rewrites scoring, so players must adapt instead of memorising one strategy.", "entities": ["card games", "game design"], "entity_paths": ["games-and-play"], "home_path": "games-and-play", "touches": [], "body_text": "Each round reveals a new rule card that rewrites scoring, so players must adapt instead of memorising one strategy."}, {"id": "card_demo_068", "title": "Geocaching trail of 3D-printed puzzle boxes", "region": "games-and-play", "placement": "bridge", "status": "blue", "x": -25.347, "y": 21.369, "z": -33.147, "kind": "idea", "date": "2021-04-01", "date_precision": "month", "summary": "Each cache is a printed puzzle box that must be solved on site to log the find.", "entities": ["geocaching", "puzzles", "3d printing"], "entity_paths": ["games-and-play", "hardware-and-iot"], "home_path": "games-and-play", "touches": ["hardware-and-iot"], "body_text": "Each cache is a printed puzzle box that must be solved on site to log the find."}, {"id": "card_demo_069", "title": "Progression curves: why level 10 feels fast and level 50 slow", "region": "games-and-play", "placement": "bridge", "status": "blue", "x": -55.314, "y": 24.116, "z": -6.904, "kind": "article", "date": "2024-03-01", "date_precision": "month", "summary": "Designers stretch experience curves so early rewards hook players and later ones feel earned.", "entities": ["game design", "progression", "economy balancing"], "entity_paths": ["games-and-play", "business-and-finance"], "home_path": "games-and-play", "touches": ["business-and-finance"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=game%20design"]}, {"id": "card_demo_070", "title": "Magic trick that uses a phone's compass", "region": "games-and-play", "placement": "bridge", "status": "blue", "x": -25.734, "y": 15.281, "z": -34.752, "kind": "idea", "date": "2023-09-01", "date_precision": "month", "summary": "The phone 'senses' which card was chosen by reading a magnet hidden in the deck.", "entities": ["magic tricks", "sensors"], "entity_paths": ["games-and-play", "hardware-and-iot"], "home_path": "games-and-play", "touches": ["hardware-and-iot"], "body_text": "The phone 'senses' which card was chosen by reading a magnet hidden in the deck."}, {"id": "card_demo_071", "title": "Sleep pressure and the afternoon slump", "region": "health-and-body", "placement": "bridge", "status": "blue", "x": -39.735, "y": -2.722, "z": 50.193, "kind": "article", "date": "2024-05-01", "date_precision": "month", "summary": "A chemical called adenosine builds up while awake; caffeine blocks it for a while, which is why the crash comes later.", "entities": ["sleep", "caffeine", "physiology"], "entity_paths": ["health-and-body", "science-and-physics"], "home_path": "health-and-body", "touches": ["science-and-physics"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=sleep"]}, {"id": "card_demo_072", "title": "Walking meetings with a printed route card", "region": "health-and-body", "placement": "bridge", "status": "blue", "x": -21.157, "y": 15.867, "z": 43.526, "kind": "idea", "date": "2022-07-01", "date_precision": "month", "summary": "A pocket card with a 20-minute loop and three discussion prompts, one per landmark.", "entities": ["walking", "meetings", "habits"], "entity_paths": ["health-and-body", "business-and-finance"], "home_path": "health-and-body", "touches": ["business-and-finance"], "body_text": "A pocket card with a 20-minute loop and three discussion prompts, one per landmark."}, {"id": "card_demo_073", "title": "Grip strength as a health signal", "region": "health-and-body", "placement": "homed", "status": "blue", "x": -23.335, "y": -8.243, "z": 53.726, "kind": "article", "date": "2025-03-01", "date_precision": "month", "summary": "Hand grip strength tracks overall muscle health and is a simple predictor of healthy ageing.", "entities": ["fitness", "ageing"], "entity_paths": ["health-and-body"], "home_path": "health-and-body", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=fitness"]}, {"id": "card_demo_074", "title": "Stretching app that uses the laptop camera", "region": "health-and-body", "placement": "bridge", "status": "blue", "x": -13.377, "y": 19.0, "z": 39.695, "kind": "idea", "date": "2023-12-01", "date_precision": "month", "summary": "Every hour, a short guided stretch checks your posture through the camera and counts the repetitions.", "entities": ["posture", "computer vision", "habits"], "entity_paths": ["health-and-body", "ai-and-ml"], "home_path": "health-and-body", "touches": ["ai-and-ml"], "body_text": "Every hour, a short guided stretch checks your posture through the camera and counts the repetitions."}, {"id": "card_demo_075", "title": "Cold water swimming and mood", "region": "health-and-body", "placement": "bridge", "status": "blue", "x": -7.105, "y": -25.704, "z": 44.23, "kind": "article", "date": "2021-10-01", "date_precision": "month", "summary": "Regular cold-water dips are linked to better mood in small studies, though the effect needs bigger trials.", "entities": ["cold water", "mental health", "swimming"], "entity_paths": ["health-and-body", "travel-and-outdoors"], "home_path": "health-and-body", "touches": ["travel-and-outdoors"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=cold%20water"]}, {"id": "card_demo_076", "title": "Hydration bottle that glows when you fall behind", "region": "health-and-body", "placement": "bridge", "status": "blue", "x": -9.363, "y": -7.143, "z": 24.285, "kind": "idea", "date": "2024-10-01", "date_precision": "month", "summary": "A ring of LEDs in the cap glows softly when you have not drunk in two hours.", "entities": ["hydration", "led", "wearables"], "entity_paths": ["health-and-body", "hardware-and-iot"], "home_path": "health-and-body", "touches": ["hardware-and-iot"], "body_text": "A ring of LEDs in the cap glows softly when you have not drunk in two hours."}, {"id": "card_demo_077", "title": "Night kayaking tour of a bioluminescent bay", "region": "travel-and-outdoors", "placement": "bridge", "status": "blue", "x": -18.338, "y": -43.545, "z": 26.133, "kind": "idea", "date": "2023-05-01", "date_precision": "month", "summary": "Paddle after dark when the water lights up blue with every stroke; best on moonless nights.", "entities": ["kayaking", "bioluminescence", "night tours"], "entity_paths": ["travel-and-outdoors", "science-and-physics"], "home_path": "travel-and-outdoors", "touches": ["science-and-physics"], "body_text": "Paddle after dark when the water lights up blue with every stroke; best on moonless nights."}, {"id": "card_demo_078", "title": "Packing light: one bag for two weeks", "region": "travel-and-outdoors", "placement": "homed", "status": "blue", "x": 16.256, "y": -54.659, "z": 33.419, "kind": "article", "date": "2024-08-01", "date_precision": "month", "summary": "Merino layers, a laundry routine and a strict three-shoe limit make carry-on-only travel easy.", "entities": ["packing", "travel"], "entity_paths": ["travel-and-outdoors"], "home_path": "travel-and-outdoors", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=packing"]}, {"id": "card_demo_079", "title": "Lighthouse road trip along the coast", "region": "travel-and-outdoors", "placement": "homed", "status": "blue", "x": -0.011, "y": -47.895, "z": 12.844, "kind": "idea", "date": "2022-02-01", "date_precision": "month", "summary": "Visit every lighthouse on one stretch of coastline, stamping a passport booklet at each one.", "entities": ["road trips", "lighthouses", "coast"], "entity_paths": ["travel-and-outdoors"], "home_path": "travel-and-outdoors", "touches": [], "body_text": "Visit every lighthouse on one stretch of coastline, stamping a passport booklet at each one."}, {"id": "card_demo_080", "title": "Leave no trace, explained in seven rules", "region": "travel-and-outdoors", "placement": "homed", "status": "blue", "x": 0.011, "y": -29.891, "z": 20.775, "kind": "article", "date": "2025-05-01", "date_precision": "month", "summary": "Plan ahead, stay on trails, pack out everything and leave what you find, so places stay wild for the next visitor.", "entities": ["hiking", "conservation"], "entity_paths": ["travel-and-outdoors"], "home_path": "travel-and-outdoors", "touches": [], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=hiking"]}, {"id": "card_demo_081", "title": "Star-gazing camp with a borrowed telescope", "region": "travel-and-outdoors", "placement": "bridge", "status": "blue", "x": -15.646, "y": -46.136, "z": 29.741, "kind": "idea", "date": "2021-01-01", "date_precision": "month", "summary": "A weekend dark-sky campsite trip, with a library-loan telescope and a printed sky map for each night.", "entities": ["astronomy", "camping"], "entity_paths": ["travel-and-outdoors", "science-and-physics"], "home_path": "travel-and-outdoors", "touches": ["science-and-physics"], "body_text": "A weekend dark-sky campsite trip, with a library-loan telescope and a printed sky map for each night."}, {"id": "card_demo_082", "title": "Volunteer week restoring a coral reef", "region": "travel-and-outdoors", "placement": "bridge", "status": "blue", "x": 17.941, "y": -39.342, "z": 12.324, "kind": "idea", "date": "2024-02-01", "date_precision": "month", "summary": "Spend a week planting coral fragments on underwater frames with a marine conservation group.", "entities": ["diving", "coral reefs", "volunteering"], "entity_paths": ["travel-and-outdoors", "people-and-society"], "home_path": "travel-and-outdoors", "touches": ["people-and-society"], "body_text": "Spend a week planting coral fragments on underwater frames with a marine conservation group."}, {"id": "card_demo_083", "title": "Slow travel: one city for a month", "region": "travel-and-outdoors", "placement": "bridge", "status": "blue", "x": 9.008, "y": -54.793, "z": 24.379, "kind": "article", "date": "2023-04-01", "date_precision": "month", "summary": "Staying a month in one place, renting a flat and shopping at the local market, shows a city tourists rarely see.", "entities": ["slow travel", "cities"], "entity_paths": ["travel-and-outdoors", "people-and-society"], "home_path": "travel-and-outdoors", "touches": ["people-and-society"], "urls": ["https://en.wikipedia.org/wiki/Special:Search?search=slow%20travel"]}], "edges": [{"a": "card_demo_000", "b": "card_demo_002", "w": 0.298, "cross_region": false}, {"a": "card_demo_000", "b": "card_demo_001", "w": 0.277, "cross_region": false}, {"a": "card_demo_000", "b": "card_demo_003", "w": 0.265, "cross_region": false}, {"a": "card_demo_000", "b": "card_demo_007", "w": 0.222, "cross_region": false}, {"a": "card_demo_001", "b": "card_demo_003", "w": 0.33, "cross_region": false}, {"a": "card_demo_001", "b": "card_demo_004", "w": 0.295, "cross_region": false}, {"a": "card_demo_001", "b": "card_demo_007", "w": 0.26, "cross_region": false}, {"a": "card_demo_002", "b": "card_demo_061", "w": 0.245, "cross_region": true}, {"a": "card_demo_002", "b": "card_demo_074", "w": 0.233, "cross_region": true}, {"a": "card_demo_002", "b": "card_demo_007", "w": 0.22, "cross_region": false}, {"a": "card_demo_003", "b": "card_demo_007", "w": 0.236, "cross_region": false}, {"a": "card_demo_003", "b": "card_demo_006", "w": 0.219, "cross_region": false}, {"a": "card_demo_004", "b": "card_demo_006", "w": 0.254, "cross_region": false}, {"a": "card_demo_003", "b": "card_demo_004", "w": 0.213, "cross_region": false}, {"a": "card_demo_004", "b": "card_demo_067", "w": 0.185, "cross_region": true}, {"a": "card_demo_001", "b": "card_demo_005", "w": 0.194, "cross_region": false}, {"a": "card_demo_002", "b": "card_demo_005", "w": 0.192, "cross_region": false}, {"a": "card_demo_000", "b": "card_demo_005", "w": 0.191, "cross_region": false}, {"a": "card_demo_003", "b": "card_demo_005", "w": 0.182, "cross_region": false}, {"a": "card_demo_001", "b": "card_demo_006", "w": 0.254, "cross_region": false}, {"a": "card_demo_000", "b": "card_demo_006", "w": 0.215, "cross_region": false}, {"a": "card_demo_008", "b": "card_demo_035", "w": 0.249, "cross_region": true}, {"a": "card_demo_008", "b": "card_demo_010", "w": 0.237, "cross_region": false}, {"a": "card_demo_008", "b": "card_demo_013", "w": 0.182, "cross_region": false}, {"a": "card_demo_008", "b": "card_demo_012", "w": 0.182, "cross_region": false}, {"a": "card_demo_009", "b": "card_demo_037", "w": 0.334, "cross_region": true}, {"a": "card_demo_009", "b": "card_demo_013", "w": 0.32, "cross_region": false}, {"a": "card_demo_009", "b": "card_demo_068", "w": 0.277, "cross_region": true}, {"a": "card_demo_009", "b": "card_demo_035", "w": 0.236, "cross_region": true}, {"a": "card_demo_010", "b": "card_demo_016", "w": 0.237, "cross_region": true}, {"a": "card_demo_010", "b": "card_demo_013", "w": 0.182, "cross_region": false}, {"a": "card_demo_010", "b": "card_demo_012", "w": 0.182, "cross_region": false}, {"a": "card_demo_011", "b": "card_demo_013", "w": 0.229, "cross_region": false}, {"a": "card_demo_011", "b": "card_demo_070", "w": 0.186, "cross_region": true}, {"a": "card_demo_011", "b": "card_demo_012", "w": 0.182, "cross_region": false}, {"a": "card_demo_009", "b": "card_demo_011", "w": 0.166, "cross_region": false}, {"a": "card_demo_009", "b": "card_demo_012", "w": 0.209, "cross_region": false}, {"a": "card_demo_012", "b": "card_demo_013", "w": 0.2, "cross_region": false}, {"a": "card_demo_013", "b": "card_demo_068", "w": 0.226, "cross_region": true}, {"a": "card_demo_013", "b": "card_demo_037", "w": 0.201, "cross_region": true}, {"a": "card_demo_012", "b": "card_demo_014", "w": 0.182, "cross_region": false}, {"a": "card_demo_013", "b": "card_demo_014", "w": 0.182, "cross_region": false}, {"a": "card_demo_014", "b": "card_demo_073", "w": 0.176, "cross_region": true}, {"a": "card_demo_009", "b": "card_demo_014", "w": 0.166, "cross_region": false}, {"a": "card_demo_015", "b": "card_demo_018", "w": 0.2, "cross_region": false}, {"a": "card_demo_015", "b": "card_demo_019", "w": 0.2, "cross_region": false}, {"a": "card_demo_015", "b": "card_demo_020", "w": 0.2, "cross_region": false}, {"a": "card_demo_015", "b": "card_demo_017", "w": 0.182, "cross_region": false}, {"a": "card_demo_016", "b": "card_demo_021", "w": 0.349, "cross_region": false}, {"a": "card_demo_016", "b": "card_demo_018", "w": 0.239, "cross_region": false}, {"a": "card_demo_015", "b": "card_demo_016", "w": 0.182, "cross_region": false}, {"a": "card_demo_017", "b": "card_demo_043", "w": 0.297, "cross_region": true}, {"a": "card_demo_017", "b": "card_demo_018", "w": 0.182, "cross_region": false}, {"a": "card_demo_017", "b": "card_demo_019", "w": 0.182, "cross_region": false}, {"a": "card_demo_018", "b": "card_demo_019", "w": 0.2, "cross_region": false}, {"a": "card_demo_018", "b": "card_demo_020", "w": 0.2, "cross_region": false}, {"a": "card_demo_019", "b": "card_demo_020", "w": 0.2, "cross_region": false}, {"a": "card_demo_017", "b": "card_demo_020", "w": 0.182, "cross_region": false}, {"a": "card_demo_015", "b": "card_demo_021", "w": 0.182, "cross_region": false}, {"a": "card_demo_018", "b": "card_demo_021", "w": 0.182, "cross_region": false}, {"a": "card_demo_019", "b": "card_demo_021", "w": 0.182, "cross_region": false}, {"a": "card_demo_022", "b": "card_demo_025", "w": 0.282, "cross_region": false}, {"a": "card_demo_022", "b": "card_demo_026", "w": 0.257, "cross_region": false}, {"a": "card_demo_022", "b": "card_demo_027", "w": 0.211, "cross_region": false}, {"a": "card_demo_022", "b": "card_demo_023", "w": 0.182, "cross_region": false}, {"a": "card_demo_023", "b": "card_demo_026", "w": 0.277, "cross_region": false}, {"a": "card_demo_023", "b": "card_demo_077", "w": 0.171, "cross_region": true}, {"a": "card_demo_023", "b": "card_demo_025", "w": 0.166, "cross_region": false}, {"a": "card_demo_024", "b": "card_demo_028", "w": 0.208, "cross_region": false}, {"a": "card_demo_024", "b": "card_demo_043", "w": 0.206, "cross_region": true}, {"a": "card_demo_022", "b": "card_demo_024", "w": 0.182, "cross_region": false}, {"a": "card_demo_023", "b": "card_demo_024", "w": 0.166, "cross_region": false}, {"a": "card_demo_025", "b": "card_demo_026", "w": 0.22, "cross_region": false}, {"a": "card_demo_024", "b": "card_demo_025", "w": 0.166, "cross_region": false}, {"a": "card_demo_026", "b": "card_demo_077", "w": 0.274, "cross_region": true}, {"a": "card_demo_027", "b": "card_demo_059", "w": 0.254, "cross_region": true}, {"a": "card_demo_026", "b": "card_demo_027", "w": 0.166, "cross_region": false}, {"a": "card_demo_024", "b": "card_demo_027", "w": 0.166, "cross_region": false}, {"a": "card_demo_022", "b": "card_demo_028", "w": 0.182, "cross_region": false}, {"a": "card_demo_023", "b": "card_demo_028", "w": 0.166, "cross_region": false}, {"a": "card_demo_025", "b": "card_demo_028", "w": 0.166, "cross_region": false}, {"a": "card_demo_029", "b": "card_demo_031", "w": 0.398, "cross_region": false}, {"a": "card_demo_029", "b": "card_demo_032", "w": 0.234, "cross_region": false}, {"a": "card_demo_029", "b": "card_demo_033", "w": 0.211, "cross_region": false}, {"a": "card_demo_029", "b": "card_demo_030", "w": 0.2, "cross_region": false}, {"a": "card_demo_030", "b": "card_demo_035", "w": 0.221, "cross_region": false}, {"a": "card_demo_030", "b": "card_demo_034", "w": 0.2, "cross_region": false}, {"a": "card_demo_030", "b": "card_demo_031", "w": 0.182, "cross_region": false}, {"a": "card_demo_031", "b": "card_demo_034", "w": 0.242, "cross_region": false}, {"a": "card_demo_031", "b": "card_demo_035", "w": 0.2, "cross_region": false}, {"a": "card_demo_031", "b": "card_demo_033", "w": 0.189, "cross_region": false}, {"a": "card_demo_032", "b": "card_demo_054", "w": 0.308, "cross_region": true}, {"a": "card_demo_032", "b": "card_demo_056", "w": 0.187, "cross_region": true}, {"a": "card_demo_030", "b": "card_demo_032", "w": 0.182, "cross_region": false}, {"a": "card_demo_030", "b": "card_demo_033", "w": 0.182, "cross_region": false}, {"a": "card_demo_033", "b": "card_demo_034", "w": 0.182, "cross_region": false}, {"a": "card_demo_029", "b": "card_demo_034", "w": 0.2, "cross_region": false}, {"a": "card_demo_032", "b": "card_demo_034", "w": 0.182, "cross_region": false}, {"a": "card_demo_035", "b": "card_demo_068", "w": 0.202, "cross_region": true}, {"a": "card_demo_036", "b": "card_demo_040", "w": 0.284, "cross_region": false}, {"a": "card_demo_036", "b": "card_demo_042", "w": 0.203, "cross_region": false}, {"a": "card_demo_036", "b": "card_demo_038", "w": 0.2, "cross_region": false}, {"a": "card_demo_036", "b": "card_demo_037", "w": 0.182, "cross_region": false}, {"a": "card_demo_037", "b": "card_demo_068", "w": 0.208, "cross_region": true}, {"a": "card_demo_037", "b": "card_demo_043", "w": 0.19, "cross_region": false}, {"a": "card_demo_038", "b": "card_demo_040", "w": 0.2, "cross_region": false}, {"a": "card_demo_038", "b": "card_demo_042", "w": 0.182, "cross_region": false}, {"a": "card_demo_037", "b": "card_demo_038", "w": 0.182, "cross_region": false}, {"a": "card_demo_039", "b": "card_demo_083", "w": 0.211, "cross_region": true}, {"a": "card_demo_039", "b": "card_demo_055", "w": 0.185, "cross_region": true}, {"a": "card_demo_036", "b": "card_demo_039", "w": 0.182, "cross_region": false}, {"a": "card_demo_038", "b": "card_demo_039", "w": 0.182, "cross_region": false}, {"a": "card_demo_040", "b": "card_demo_064", "w": 0.189, "cross_region": true}, {"a": "card_demo_040", "b": "card_demo_042", "w": 0.182, "cross_region": false}, {"a": "card_demo_036", "b": "card_demo_041", "w": 0.182, "cross_region": false}, {"a": "card_demo_038", "b": "card_demo_041", "w": 0.182, "cross_region": false}, {"a": "card_demo_040", "b": "card_demo_041", "w": 0.182, "cross_region": false}, {"a": "card_demo_041", "b": "card_demo_042", "w": 0.166, "cross_region": false}, {"a": "card_demo_042", "b": "card_demo_062", "w": 0.171, "cross_region": true}, {"a": "card_demo_036", "b": "card_demo_043", "w": 0.182, "cross_region": false}, {"a": "card_demo_044", "b": "card_demo_048", "w": 0.277, "cross_region": false}, {"a": "card_demo_044", "b": "card_demo_045", "w": 0.2, "cross_region": false}, {"a": "card_demo_044", "b": "card_demo_047", "w": 0.182, "cross_region": false}, {"a": "card_demo_044", "b": "card_demo_049", "w": 0.182, "cross_region": false}, {"a": "card_demo_045", "b": "card_demo_049", "w": 0.243, "cross_region": false}, {"a": "card_demo_045", "b": "card_demo_047", "w": 0.201, "cross_region": false}, {"a": "card_demo_045", "b": "card_demo_046", "w": 0.166, "cross_region": false}, {"a": "card_demo_046", "b": "card_demo_047", "w": 0.182, "cross_region": false}, {"a": "card_demo_046", "b": "card_demo_049", "w": 0.182, "cross_region": false}, {"a": "card_demo_046", "b": "card_demo_048", "w": 0.179, "cross_region": false}, {"a": "card_demo_044", "b": "card_demo_046", "w": 0.166, "cross_region": false}, {"a": "card_demo_047", "b": "card_demo_049", "w": 0.2, "cross_region": false}, {"a": "card_demo_047", "b": "card_demo_048", "w": 0.182, "cross_region": false}, {"a": "card_demo_048", "b": "card_demo_049", "w": 0.182, "cross_region": false}, {"a": "card_demo_047", "b": "card_demo_050", "w": 0.182, "cross_region": false}, {"a": "card_demo_049", "b": "card_demo_050", "w": 0.182, "cross_region": false}, {"a": "card_demo_045", "b": "card_demo_050", "w": 0.166, "cross_region": false}, {"a": "card_demo_046", "b": "card_demo_050", "w": 0.166, "cross_region": false}, {"a": "card_demo_051", "b": "card_demo_054", "w": 0.166, "cross_region": false}, {"a": "card_demo_051", "b": "card_demo_055", "w": 0.166, "cross_region": false}, {"a": "card_demo_051", "b": "card_demo_052", "w": 0.166, "cross_region": false}, {"a": "card_demo_051", "b": "card_demo_053", "w": 0.166, "cross_region": false}, {"a": "card_demo_052", "b": "card_demo_054", "w": 0.223, "cross_region": false}, {"a": "card_demo_052", "b": "card_demo_061", "w": 0.21, "cross_region": true}, {"a": "card_demo_052", "b": "card_demo_055", "w": 0.166, "cross_region": false}, {"a": "card_demo_053", "b": "card_demo_055", "w": 0.306, "cross_region": false}, {"a": "card_demo_053", "b": "card_demo_054", "w": 0.166, "cross_region": false}, {"a": "card_demo_052", "b": "card_demo_053", "w": 0.166, "cross_region": false}, {"a": "card_demo_054", "b": "card_demo_061", "w": 0.228, "cross_region": true}, {"a": "card_demo_054", "b": "card_demo_065", "w": 0.177, "cross_region": true}, {"a": "card_demo_055", "b": "card_demo_056", "w": 0.271, "cross_region": false}, {"a": "card_demo_054", "b": "card_demo_055", "w": 0.166, "cross_region": false}, {"a": "card_demo_044", "b": "card_demo_056", "w": 0.174, "cross_region": true}, {"a": "card_demo_056", "b": "card_demo_066", "w": 0.172, "cross_region": true}, {"a": "card_demo_057", "b": "card_demo_063", "w": 0.284, "cross_region": false}, {"a": "card_demo_057", "b": "card_demo_060", "w": 0.199, "cross_region": false}, {"a": "card_demo_057", "b": "card_demo_058", "w": 0.166, "cross_region": false}, {"a": "card_demo_057", "b": "card_demo_059", "w": 0.166, "cross_region": false}, {"a": "card_demo_058", "b": "card_demo_060", "w": 0.2, "cross_region": false}, {"a": "card_demo_058", "b": "card_demo_059", "w": 0.2, "cross_region": false}, {"a": "card_demo_058", "b": "card_demo_061", "w": 0.166, "cross_region": false}, {"a": "card_demo_059", "b": "card_demo_060", "w": 0.2, "cross_region": false}, {"a": "card_demo_059", "b": "card_demo_063", "w": 0.194, "cross_region": false}, {"a": "card_demo_060", "b": "card_demo_063", "w": 0.238, "cross_region": false}, {"a": "card_demo_061", "b": "card_demo_063", "w": 0.238, "cross_region": false}, {"a": "card_demo_058", "b": "card_demo_062", "w": 0.166, "cross_region": false}, {"a": "card_demo_060", "b": "card_demo_062", "w": 0.166, "cross_region": false}, {"a": "card_demo_059", "b": "card_demo_062", "w": 0.166, "cross_region": false}, {"a": "card_demo_063", "b": "card_demo_083", "w": 0.313, "cross_region": true}, {"a": "card_demo_064", "b": "card_demo_067", "w": 0.316, "cross_region": false}, {"a": "card_demo_064", "b": "card_demo_066", "w": 0.264, "cross_region": false}, {"a": "card_demo_064", "b": "card_demo_069", "w": 0.215, "cross_region": false}, {"a": "card_demo_065", "b": "card_demo_068", "w": 0.265, "cross_region": false}, {"a": "card_demo_065", "b": "card_demo_066", "w": 0.2, "cross_region": false}, {"a": "card_demo_065", "b": "card_demo_067", "w": 0.182, "cross_region": false}, {"a": "card_demo_066", "b": "card_demo_067", "w": 0.371, "cross_region": false}, {"a": "card_demo_066", "b": "card_demo_069", "w": 0.3, "cross_region": false}, {"a": "card_demo_067", "b": "card_demo_069", "w": 0.311, "cross_region": false}, {"a": "card_demo_067", "b": "card_demo_070", "w": 0.239, "cross_region": false}, {"a": "card_demo_004", "b": "card_demo_069", "w": 0.172, "cross_region": true}, {"a": "card_demo_068", "b": "card_demo_070", "w": 0.2, "cross_region": false}, {"a": "card_demo_066", "b": "card_demo_070", "w": 0.196, "cross_region": false}, {"a": "card_demo_071", "b": "card_demo_073", "w": 0.182, "cross_region": false}, {"a": "card_demo_071", "b": "card_demo_075", "w": 0.166, "cross_region": false}, {"a": "card_demo_071", "b": "card_demo_072", "w": 0.166, "cross_region": false}, {"a": "card_demo_071", "b": "card_demo_074", "w": 0.166, "cross_region": false}, {"a": "card_demo_072", "b": "card_demo_074", "w": 0.245, "cross_region": false}, {"a": "card_demo_072", "b": "card_demo_073", "w": 0.182, "cross_region": false}, {"a": "card_demo_072", "b": "card_demo_075", "w": 0.166, "cross_region": false}, {"a": "card_demo_073", "b": "card_demo_075", "w": 0.242, "cross_region": false}, {"a": "card_demo_073", "b": "card_demo_074", "w": 0.182, "cross_region": false}, {"a": "card_demo_000", "b": "card_demo_074", "w": 0.213, "cross_region": true}, {"a": "card_demo_074", "b": "card_demo_075", "w": 0.166, "cross_region": false}, {"a": "card_demo_009", "b": "card_demo_076", "w": 0.183, "cross_region": true}, {"a": "card_demo_073", "b": "card_demo_076", "w": 0.182, "cross_region": false}, {"a": "card_demo_075", "b": "card_demo_076", "w": 0.166, "cross_region": false}, {"a": "card_demo_071", "b": "card_demo_076", "w": 0.166, "cross_region": false}, {"a": "card_demo_077", "b": "card_demo_081", "w": 0.273, "cross_region": false}, {"a": "card_demo_077", "b": "card_demo_079", "w": 0.182, "cross_region": false}, {"a": "card_demo_077", "b": "card_demo_080", "w": 0.182, "cross_region": false}, {"a": "card_demo_078", "b": "card_demo_083", "w": 0.308, "cross_region": false}, {"a": "card_demo_078", "b": "card_demo_079", "w": 0.2, "cross_region": false}, {"a": "card_demo_078", "b": "card_demo_080", "w": 0.2, "cross_region": false}, {"a": "card_demo_077", "b": "card_demo_078", "w": 0.182, "cross_region": false}, {"a": "card_demo_079", "b": "card_demo_081", "w": 0.214, "cross_region": false}, {"a": "card_demo_079", "b": "card_demo_080", "w": 0.2, "cross_region": false}, {"a": "card_demo_080", "b": "card_demo_082", "w": 0.231, "cross_region": false}, {"a": "card_demo_080", "b": "card_demo_081", "w": 0.182, "cross_region": false}, {"a": "card_demo_078", "b": "card_demo_081", "w": 0.182, "cross_region": false}, {"a": "card_demo_082", "b": "card_demo_083", "w": 0.2, "cross_region": false}, {"a": "card_demo_078", "b": "card_demo_082", "w": 0.182, "cross_region": false}, {"a": "card_demo_079", "b": "card_demo_082", "w": 0.182, "cross_region": false}]};</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(async function(){
+  const API = window.INGENII_API;          // a string ('' or URL) only in LIVE mode
+  const LIVE = (typeof API === 'string');
+  let DATA;
+  if(LIVE){
+    try{ DATA = await fetch((API||'')+'/layout').then(r=>{if(!r.ok)throw 0;return r.json();}); }
+    catch(e){ document.getElementById('stage').innerHTML =
+      '<div style="color:#d3eceb;font-family:monospace;padding:48px;max-width:560px;line-height:1.6">'+
+      'Could not reach the Mare Ingenii API. Start the backend with '+
+      '<code>uvicorn backend.app:app</code> and open the URL it prints.</div>'; return; }
+  } else {
+    DATA = window.INGENII_DATA || {cards:[],edges:[]};
+  }
+  const STATUS = {blue:'#5aa9ff', yellow:'#ffcf5a', red:'#ff6b6b',
+                  orange:'#ff9d4d', purple:'#b98cff'};
+  // What each attention colour MEANS and what you'd do about it. Mirrors
+  // schema.ATTENTION — a colour that doesn't tell you the next action is noise.
+  const ATTENTION = {
+    red:    ['fetch failed', "the link is dead, paywalled, or blocking us — fix the URL, or re-send the email with the text pasted in"],
+    orange: ["can't be fetched", "this kind of link can't be read automatically — re-send the email with the text pasted in"],
+    purple: ['no home yet', 'no usable entities, so nothing placed it in a region. Editing the text here will NOT re-place it — placement comes from entities, so it needs the orphan rescue pass.'],
+  };
+  // Colour = region by default (the map's continents); the legend toggle switches to
+  // the attention colours (status) used for maintenance.
+  const REGION_COL = {'ai-and-ml':'#5ee6ff','hardware-and-iot':'#7cf2a8','software-and-devops':'#4aa8ff',
+    'science-and-physics':'#a796ff','home-and-living':'#ffd166','creative-arts':'#ff7ab8',
+    'business-and-finance':'#c6e86b','people-and-society':'#ff9f6e','food-and-culture':'#ffbf5e',
+    'games-and-play':'#e589ff','health-and-body':'#5fe0c0','travel-and-outdoors':'#9fdcff','meta':'#ffffff'};
+  const regionCol = r => REGION_COL[r] || ('hsl(' + ([...String(r||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,7)) + ',75%,68%)');
+  let colorMode = 'region';
+  const nodeCol = c => colorMode==='region' && !c.pinned_origin ? regionCol(c.region) : (STATUS[c.status]||STATUS.blue);
+  const WORM = '#ffb36b', DIMEDGE = '#1f5560';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const D = id => document.getElementById(id);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x05202a, 0.0040);
+  const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 3000);
+  camera.position.set(70, 46, 150);
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth, innerHeight);
+  D('stage').appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.rotateSpeed = 0.55; controls.panSpeed = 0.6;
+  controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.35;
+
+  // starfield
+  (function(){
+    const g=new THREE.BufferGeometry(), n=1400, p=new Float32Array(n*3);
+    for(let i=0;i<n*3;i++) p[i]=(Math.random()-0.5)*1600;
+    g.setAttribute('position', new THREE.BufferAttribute(p,3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({color:0x2a7f86,size:0.9,transparent:true,opacity:.45})));
+  })();
+
+  // faint 3-axis crosshairs through the origin, so (0,0,0) is findable
+  const AX = 70;
+  const axisGroup = new THREE.Group();
+  [['x',[1,0,0],0x4fb7c0],['y',[0,1,0],0x7cf2a8],['z',[0,0,1],0xffb36b]].forEach(([_,d,col])=>{
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(
+      [-d[0]*AX,-d[1]*AX,-d[2]*AX, d[0]*AX,d[1]*AX,d[2]*AX]),3));
+    axisGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial(
+      {color:col, transparent:true, opacity:0.12, depthWrite:false})));
+  });
+  scene.add(axisGroup);
+
+  // glow texture
+  const GLOW = (function(){
+    const s=128,c=document.createElement('canvas');c.width=c.height=s;
+    const x=c.getContext('2d'),g=x.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+    g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.12,'rgba(255,255,255,.95)');
+    g.addColorStop(.22,'rgba(255,255,255,.45)');g.addColorStop(.55,'rgba(255,255,255,.12)');
+    g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g;x.fillRect(0,0,s,s);return new THREE.CanvasTexture(c);
+  })();
+
+  // node sizing — smaller nodes read as points, not blobs, in a dense field
+  const NODE_BASE = 3.0, NODE_ORIGIN = 6.5, HOVER_GROW = 1.6;
+  // Sprites shrink with distance, so zoomed out they fall below a pixel and the
+  // additive glow fades to nothing. We counter-scale by camera distance (clamped)
+  // so a card stays visible from across the cloud.
+  let DIST_REF = 0, ZOOM_MIN = 1, ZOOM_MAX = 5.0;
+  function zoomFactor(){
+    if(!DIST_REF) return 1;
+    const d = camera.position.distanceTo(controls.target);
+    return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, d / DIST_REF));
+  }
+  const pos = {};               // id -> Vector3
+  const nodes = [];             // sprites
+  let originNode = null;
+  function makeNode(card){
+    const v = new THREE.Vector3(card.x||0, card.y||0, card.z||0);
+    pos[card.id] = v;
+    const col = new THREE.Color(nodeCol(card));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW, color:col,
+      transparent:true, blending:THREE.AdditiveBlending, depthWrite:false}));
+    sp.position.copy(v);
+    const base = card.pinned_origin ? NODE_ORIGIN : NODE_BASE;
+    sp.scale.set(base, base, 1);
+    sp.userData = {card, base, col};
+    nodes.push(sp); scene.add(sp);
+    if(card.pinned_origin) originNode = sp;
+  }
+  DATA.cards.forEach(makeNode);
+
+  // edges (rebuildable — delete removes a card's edges)
+  let normalEdges, wormEdges;
+  function edgeLines(cross){
+    const pts=[], c=new THREE.Color(cross?WORM:DIMEDGE);
+    DATA.edges.forEach(e=>{
+      if(!!e.cross_region!==cross) return;
+      const a=pos[e.a], b=pos[e.b]; if(!a||!b) return;
+      pts.push(a.x,a.y,a.z, b.x,b.y,b.z);
+    });
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts),3));
+    return new THREE.LineSegments(g, new THREE.LineBasicMaterial({color:c,
+      transparent:true, opacity:cross?0.5:0.16, blending:THREE.AdditiveBlending, depthWrite:false}));
+  }
+  function buildEdges(){
+    if(normalEdges){scene.remove(normalEdges);normalEdges.geometry.dispose();}
+    if(wormEdges){scene.remove(wormEdges);wormEdges.geometry.dispose();}
+    normalEdges=edgeLines(false); wormEdges=edgeLines(true);
+    normalEdges.visible=wormEdges.visible=edgesOn;
+    scene.add(normalEdges); scene.add(wormEdges);
+  }
+  let edgesOn=true;
+
+  // region labels — drawn per-character so nothing clips
+  let labels=[];
+  function labelSprite(text, small){
+    const t=text.toUpperCase(), f=small?26:34, spacing=small?4:6, pad=small?16:22;
+    const c=document.createElement('canvas'); let x=c.getContext('2d');
+    x.font=`500 ${f}px 'Sora',sans-serif`;
+    let w=0; for(const ch of t) w+=x.measureText(ch).width+spacing;
+    c.width=Math.ceil(w+pad*2); c.height=f+pad*2;
+    x=c.getContext('2d'); x.font=`500 ${f}px 'Sora',sans-serif`;
+    x.fillStyle = small ? 'rgba(255,196,145,.95)' : 'rgba(170,225,220,.9)';
+    x.textBaseline='middle';
+    let cx=pad; const cy=c.height/2;
+    for(const ch of t){ x.fillText(ch,cx,cy); cx+=x.measureText(ch).width+spacing; }
+    const tex=new THREE.CanvasTexture(c);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,
+      opacity:small?.75:.55,depthWrite:false,depthTest:false}));
+    const h = small ? 4.6 : 7;
+    sp.scale.set(c.width/c.height*h, h, 1); return sp;
+  }
+  // Region labels always; SUB-ENTITY labels only for the region you are focused
+  // on. Showing all of them at once would be ~30 overlapping words — the map
+  // reveals its next level of detail when you ask for it, not before.
+  function buildLabels(focusRegion){
+    labels.forEach(l=>scene.remove(l)); labels=[];
+    const byRegion={}, bySub={};
+    DATA.cards.forEach(c=>{
+      const p=pos[c.id]; if(!p) return;
+      (byRegion[c.region]=byRegion[c.region]||[]).push(p);
+      const hp=c.home_path||'';
+      if(focusRegion && hp.startsWith(focusRegion+'/'))
+        (bySub[hp]=bySub[hp]||[]).push(p);
+    });
+    const place=(text,vs,small,lift)=>{
+      if(!vs.length) return;
+      const ctr=vs.reduce((a,v)=>a.add(v.clone()),new THREE.Vector3()).multiplyScalar(1/vs.length);
+      const lab=labelSprite(text,small);
+      lab.position.copy(ctr).add(new THREE.Vector3(0,lift,0));
+      labels.push(lab); scene.add(lab);
+    };
+    Object.entries(byRegion).forEach(([r,vs])=>{
+      if(r==='unplaced') return;
+      // dim the other regions' labels while one is focused
+      place(r, vs, false, 6);
+      if(focusRegion && r!==focusRegion) labels[labels.length-1].material.opacity=.14;
+    });
+    Object.entries(bySub).forEach(([path,vs])=>
+      place(path.split('/')[1], vs, true, 3));
+  }
+  let labelFocus = null;
+  buildEdges(); buildLabels(null);
+  DIST_REF = camera.position.distanceTo(controls.target);
+
+  // picking
+  const ray=new THREE.Raycaster(), mouse=new THREE.Vector2(); let hovered=null;
+  function pick(ev){
+    const r=renderer.domElement.getBoundingClientRect();
+    mouse.x=((ev.clientX-r.left)/r.width)*2-1;
+    mouse.y=-((ev.clientY-r.top)/r.height)*2+1;
+    ray.setFromCamera(mouse,camera);
+    return ray.intersectObjects(nodes,false)[0];
+  }
+  // A drag is not a click. Without this, releasing the mouse after an orbit or a
+  // pan opens whatever card happens to be under the cursor. We remember where the
+  // press started and only treat it as a click if the pointer barely moved.
+  let dragging=false, downAt=null, DRAG_SLOP=5;
+  renderer.domElement.addEventListener('pointerdown',ev=>{
+    dragging=true; downAt={x:ev.clientX,y:ev.clientY};
+    if(hovered){hovered.scale.setScalar(hovered.userData.base*zoomFactor()); hovered=null;}
+  });
+  renderer.domElement.addEventListener('pointerup',ev=>{
+    dragging=false;
+    if(!downAt) return;
+    const moved=Math.hypot(ev.clientX-downAt.x, ev.clientY-downAt.y);
+    downAt=null;
+    if(moved>DRAG_SLOP) return;                 // that was a drag — ignore it
+    const h=pick(ev); if(h) openCard(h.object.userData.card);
+  });
+  // Hover raycasts against every node, so doing it mid-drag is both expensive and
+  // visually noisy (sprites popping in and out of hover scale = the "flash").
+  renderer.domElement.addEventListener('pointermove',ev=>{
+    if(dragging) return;
+    const sp=(pick(ev)||{}).object;
+    if(hovered&&hovered!==sp) hovered.scale.setScalar(hovered.userData.base*zoomFactor());
+    if(sp){sp.scale.setScalar(sp.userData.base*HOVER_GROW*zoomFactor());document.body.style.cursor='pointer';hovered=sp;}
+    else{document.body.style.cursor='default';hovered=null;}
+  });
+  renderer.domElement.addEventListener('pointerleave',()=>{
+    dragging=false; downAt=null;
+    if(hovered){hovered.scale.setScalar(hovered.userData.base*zoomFactor()); hovered=null;}
+  });
+
+  // focus animation
+  let focusing=null;
+  function focusOn(v){
+    const dir=camera.position.clone().sub(controls.target).normalize();
+    focusing={t:0, from:controls.target.clone(), to:v.clone(),
+      camFrom:camera.position.clone(), camTo:v.clone().add(dir.multiplyScalar(46))};
+  }
+
+  // ---- edits: session patch + download ----
+  const patch={edited:{}, deleted:[]};
+  function markDirty(){ D('save').style.display = (Object.keys(patch.edited).length||patch.deleted.length)?'inline-block':'none'; }
+  D('save').onclick=()=>{
+    const blob=new Blob([JSON.stringify(patch,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download='ingenii_edits.json'; a.click(); URL.revokeObjectURL(a.href);
+  };
+
+  // "used" is the one status YOU set. Everything else is derived, so this is the
+  // only colour that is a statement about your own working, not about the data.
+  async function toggleUsed(card){
+    const next = !card.used;
+    if(LIVE){
+      try{
+        const r = await fetch((API||'')+'/cards/'+card.id,{method:'PATCH',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({used:next})});
+        const updated = await r.json();
+        card.used = updated.used; card.status = updated.status;
+      }catch(e){ alert('could not save: '+e); return; }
+    } else {
+      card.used = next;
+      card.status = next ? 'yellow' : 'blue';
+      patch.edited[card.id]={...(patch.edited[card.id]||{}), used:next}; markDirty();
+    }
+    const sp = nodes.find(n=>n.userData.card.id===card.id);
+    if(sp) sp.material.color.set(nodeCol(card));
+    applySearch(); openCard(card);
+  }
+
+  function openFix(card){
+    const box=D('d-fix'), ta=D('d-fix-body'), ub=D('d-fix-urls');
+    box.style.display='';
+    ta.value = card.body_text || '';
+    ub.value = (card.urls||[]).join('\n');
+    D('d-actions').innerHTML='';
+    D('d-actions').appendChild(btn('Save fix','primary',()=>saveFix(card)));
+    D('d-actions').appendChild(btn('Cancel','',()=>{ box.style.display='none'; openCard(card); }));
+    ta.focus();
+  }
+
+  async function saveFix(card){
+    const body=D('d-fix-body').value.trim();
+    const urls=D('d-fix-urls').value.split('\n').map(u=>u.trim()).filter(Boolean);
+    if(!LIVE){ alert('Fixing needs the live backend.'); return; }
+    const b=D('d-actions'); b.innerHTML=''; b.appendChild(btn('working ...','',()=>{}));
+    try{
+      const r=await fetch((API||'')+'/cards/'+card.id+'/resolve',{method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({body_text:body, urls:urls})});
+      const u=await r.json();
+      Object.assign(card, u);
+      const sp=nodes.find(n=>n.userData.card.id===card.id);
+      if(sp) sp.material.color.set(nodeCol(card));
+      D('d-fix').style.display='none';
+      applySearch(); openCard(card);
+    }catch(e){ alert('could not save: '+e); openCard(card); }
+  }
+
+  async function deleteCard(card){
+    if(card.pinned_origin) return;
+    if(LIVE){ try{ await fetch((API||'')+'/cards/'+card.id,{method:'DELETE'}); }
+      catch(e){ alert('Delete failed — backend unreachable'); return; } }
+    else { patch.deleted.push(card.id); delete patch.edited[card.id]; markDirty(); }
+    const sp=nodes.find(n=>n.userData.card.id===card.id);
+    if(sp){scene.remove(sp); nodes.splice(nodes.indexOf(sp),1);}
+    DATA.cards=DATA.cards.filter(c=>c.id!==card.id);
+    DATA.edges=DATA.edges.filter(e=>e.a!==card.id&&e.b!==card.id);
+    delete pos[card.id];
+    buildEdges(); buildLabels(labelFocus); applySearch();
+    D('detail').classList.remove('open');
+  }
+  async function saveEdit(card){
+    const nt=D('d-title').textContent.trim(), ns=D('d-summary').textContent.trim();
+    if(LIVE){ try{ await fetch((API||'')+'/cards/'+card.id,{method:'PATCH',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({title:nt,summary:ns})}); }
+      catch(e){ alert('Save failed — backend unreachable'); return; } }
+    else { patch.edited[card.id]={title:nt, summary:ns}; markDirty(); }
+    card.title=nt; card.summary=ns;
+    D('d-title').contentEditable='false'; D('d-summary').contentEditable='false';
+    applySearch(); openCard(card);
+  }
+
+  // ---- detail panel ----
+  function chip(txt,cls){const s=document.createElement('span');s.className='chip'+(cls?' '+cls:'');s.textContent=txt;return s;}
+  function btn(txt,cls,fn){const b=document.createElement('button');b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.onclick=fn;return b;}
+  let editing=null;
+  function openCard(card){
+    editing=null;
+    { const fx=D('d-fix'); if(fx) fx.style.display='none'; }
+    controls.autoRotate=false; setToggle(D('t-spin'),false);
+    focusOn(pos[card.id]);
+    D('d-kicker').textContent = card.pinned_origin ? 'origin · '+(card.home_path||'meta')
+      : (card.placement||'card')+' · '+(card.region||'');
+    const title=D('d-title'); title.textContent=card.title||'(untitled)';
+    title.contentEditable='false';
+    title.style.borderColor = STATUS[card.status]||STATUS.blue;
+    // Why this card is flagged, and what YOU would do about it.
+    const att=ATTENTION[card.status], ab=D('d-attention');
+    if(att){
+      ab.style.display='';
+      ab.style.borderLeftColor=STATUS[card.status];
+      ab.style.background='rgba(255,255,255,.04)';
+      D('d-attention-what').textContent=att[0];
+      D('d-attention-what').style.color=STATUS[card.status];
+      D('d-attention-how').textContent=att[1];
+    } else ab.style.display='none';
+    const meta=D('d-meta'); meta.innerHTML='';
+    if(card.kind) meta.appendChild(chip(card.kind));
+    (card.home_path?[card.home_path]:(card.entity_paths||[])).forEach(p=>meta.appendChild(chip(p,'path')));
+    if(card.date) meta.appendChild(chip(card.date+(card.date_precision&&card.date_precision!=='day'?'~':'')));
+    const sum=D('d-summary'); sum.textContent=card.summary||'—'; sum.contentEditable='false';
+    // Your original email text is never overwritten — the summary is an extra
+    // field beside it. Shown here verbatim.
+    const bb=D('d-body-block'), bd=D('d-body'), bt=D('d-body-title');
+    const raw=(card.body_text||'').trim();
+    const yourTitle=(card.title_original||'').trim();
+    // Your subject line, verbatim. The model's title is the card headline above;
+    // this is what YOU called it. Shown whenever it differs from the headline.
+    bt.textContent = (yourTitle && yourTitle!==(card.title||'').trim()) ? yourTitle : '';
+    bt.style.display = bt.textContent ? '' : 'none';
+    const showBody = raw && raw!==(card.summary||'').trim();
+    bd.textContent = showBody ? raw : '';
+    bd.style.display = showBody ? '' : 'none';
+    bb.style.display = (bt.textContent || showBody) ? '' : 'none';
+    const tb=D('d-touch-block'), tt=D('d-touches'); tt.innerHTML='';
+    const touches=card.touches||[];
+    if(touches.length){tb.style.display='';touches.forEach(t=>tt.appendChild(chip(t,'worm')));} else tb.style.display='none';
+    const lb=D('d-links-block'), ll=D('d-links'); ll.innerHTML='';
+    const urls=card.urls||[];
+    if(urls.length){lb.style.display='';urls.forEach(u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=u;ll.appendChild(a);});} else lb.style.display='none';
+    // actions
+    const act=D('d-actions'); act.innerHTML='';
+    act.appendChild(btn('Edit','', ()=>{
+      D('d-title').contentEditable='true'; D('d-summary').contentEditable='true';
+      D('d-title').focus();
+      act.innerHTML='';
+      act.appendChild(btn('Save','primary',()=>saveEdit(card)));
+      act.appendChild(btn('Cancel','',()=>openCard(card)));
+    }));
+    // A flagged card can NEVER be cleared by editing the title or summary — the
+    // colour comes from fetch_status and placement. "Fix" is the action that
+    // actually closes it: paste the content you fetched yourself, correct or
+    // remove the link, and Mare Ingenii re-derives entities and a region from it.
+    if(ATTENTION[card.status] && !card.pinned_origin)
+      act.appendChild(btn('Fix this','primary',()=>openFix(card)));
+    if(!card.pinned_origin){
+      act.appendChild(btn(card.used?'Mark unused':'Mark used','',()=>toggleUsed(card)));
+      act.appendChild(btn('Delete','danger',()=>{
+        // NOT confirm(): browsers let you permanently suppress dialogs, after
+        // which it silently returns false and the button looks broken.
+        act.innerHTML='';
+        const warn=document.createElement('span');
+        warn.textContent='Delete this card?';
+        warn.style.cssText='color:var(--red);font-size:12.5px;margin-right:6px;align-self:center';
+        act.appendChild(warn);
+        act.appendChild(btn('Yes, delete','danger',()=>deleteCard(card)));
+        act.appendChild(btn('Cancel','',()=>openCard(card)));
+      }));
+    }
+    D('detail').classList.add('open');
+  }
+  D('d-close').onclick=()=>D('detail').classList.remove('open');
+
+  // ---- background jobs (LIVE only) -------------------------------------
+  // Refresh and Re-Fit take minutes, so they run as server-side jobs and we poll
+  // for their log lines. The same lines you'd see in the terminal.
+  if(LIVE){                            // buttons only exist with a backend behind them
+    const acts=D('job-actions'), box=D('joblog'), lines=D('job-lines'),
+          jtitle=D('job-title'), jclose=D('job-close'), jreload=D('job-reload');
+    acts.style.display='';
+    let poll=null;
+    // Colour the log by what a line MEANS, not by where it came from. The job
+    // log is plain text on the wire; classification happens here so the backend
+    // stays a normal CLI you can also read in a terminal.
+    const JOB_STYLES=[
+      [/^(traceback|\s*file "|\s*raise |systemexit|error|.*unreachable|.*refusing|.*failed)/i, 'var(--red)', 600],
+      [/(^added |^wrote |^re-fitted |done cleanly|^nothing new|(?<!un)assigned \(|card #0 pinned)/i, '#7ddc9a', 600],
+      [/(^\s*skipped |already in the store|not saved|will retry|orphan|misc)/i, '#e8c46a', 400],
+      [/(^\s*new:|^\s*\+ )/i, 'var(--blue)', 400],
+      [/^\s*\[\d+\/\d+\]|^\s*\d+\/\d+$/, 'var(--ink)', 400],
+      [/(^\s*store knows|^\s*\d+ message|^\s*\d+ NEW|^\s*downloading|^\s*projecting|^\s*writing|^\s*reading)/i, 'var(--ink)', 400],
+    ];
+    const styleFor=line=>{
+      for(const [re,color,weight] of JOB_STYLES) if(re.test(line)) return [color,weight];
+      return ['var(--dim)',400];
+    };
+    const render=j=>{
+      const log=(j.log||[]);
+      lines.textContent='';
+      if(!log.length){ lines.textContent='  starting ...'; }
+      log.forEach(line=>{
+        const [color,weight]=styleFor(line);
+        const el=document.createElement('div');
+        el.textContent=line; el.style.color=color; el.style.fontWeight=weight;
+        lines.appendChild(el);
+      });
+      lines.scrollTop=lines.scrollHeight;
+      const dot={running:'◍',done:'●',error:'●'}[j.state]||'·';
+      jtitle.textContent=dot+'  '+j.kind+' · '+j.state;
+      jtitle.style.color=j.state==='error'?'var(--red)':(j.state==='done'?'#7ddc9a':'var(--dim)');
+      if(j.state==='done'||j.state==='error'){
+        clearInterval(poll); poll=null;
+        if(j.error){
+          const el=document.createElement('div');
+          el.textContent='\n'+j.error; el.style.color='var(--red)'; el.style.fontWeight=600;
+          lines.appendChild(el);
+        }
+        jreload.style.display=(j.state==='done')?'':'none';
+      }
+    };
+    const watch=id=>{
+      poll=setInterval(async()=>{
+        try{ render(await (await fetch((API||'')+'/jobs/'+id)).json()); }
+        catch(e){ clearInterval(poll); poll=null; }
+      },1200);
+    };
+    const run=async kind=>{
+      box.style.display=''; lines.textContent='  starting ...';
+      jreload.style.display='none'; jtitle.textContent=kind+' · running';
+      const j=await (await fetch((API||'')+'/'+kind,{method:'POST'})).json();
+      if(j.error==='busy'){ jtitle.textContent='already running'; watch(j.job.id); return; }
+      watch(j.id);
+    };
+    D('b-refresh').onclick=()=>run('refresh');
+    {
+    const panel=D('panel');
+    D('openfilters').onclick=()=>panel.classList.add('open');
+    D('closefilters').onclick=()=>panel.classList.remove('open');
+    addEventListener('keydown',e=>{ if(e.key==='Escape') panel.classList.remove('open'); });
+  }
+
+  D('b-more').onclick=()=>{
+      const m=D('job-actions-more');
+      m.style.display = m.style.display==='none' ? '' : 'none';
+      D('b-more').classList.toggle('on');
+    };
+    D('b-repair').onclick=()=>run('repair');
+    D('b-reextract').onclick=()=>askThenRun('re-extract',
+      'Re-extract fetches sources and REPLACES those cards.\nCards you edited by hand are skipped.\nThis takes a long time (hours for a full backlog).');
+    // NOT confirm(): browsers let you permanently suppress dialogs for a page,
+    // after which confirm() silently returns false and the button looks dead.
+    const askThenRun=(kind,msg)=>{
+      const box=D('joblog'), lines=D('job-lines'), jt=D('job-title');
+      box.style.display=''; jreload.style.display='none';
+      jt.textContent='confirm'; jt.style.color='var(--dim)';
+      lines.textContent=msg;
+      const bar=D('job-confirm'); bar.style.display='flex'; bar.innerHTML='';
+      const go=document.createElement('span'); go.className='btn primary'; go.textContent='Yes, run it';
+      go.onclick=()=>{ bar.style.display='none'; run(kind); };
+      const no=document.createElement('span'); no.className='btn'; no.textContent='Cancel';
+      no.onclick=()=>{ bar.style.display='none'; box.style.display='none'; };
+      bar.append(go,no);
+    };
+    D('b-refit').onclick=()=>askThenRun('refit',
+      'Re-Fit recomputes the whole layout from the stored vectors.\nEvery card may move. Nothing is deleted.');
+    jclose.onclick=()=>{ box.style.display='none'; };
+    jreload.onclick=()=>location.reload();
+  }
+
+  // ---- region focus ----------------------------------------------------
+  // Click a region to isolate it; click again (or "all") to bring the map back.
+  // Isolation reuses the same dimming path as search, so the two compose.
+  let activeRegion=null;
+  (function buildFacets(){
+    const box=D('regionchips'); if(!box) return;
+
+    // Group by top-level region, then by sub-entity. A card's path may be
+    // "software-and-devops" or "software-and-devops/self-hosting"; the second
+    // segment (when present) is the sub-entity we let you drill into.
+    const tree={};
+    DATA.cards.forEach(c=>{
+      const paths = (c.entity_paths && c.entity_paths.length)
+        ? c.entity_paths : [c.home_path || c.region || ''];
+      const seen=new Set();
+      paths.forEach(p=>{
+        if(!p) return;
+        const [top, sub] = p.split('/');
+        if(!top || seen.has(p)) return;
+        seen.add(p);
+        tree[top] = tree[top] || {n:0, subs:{}};
+        if(!seen.has(top+'#counted')){ seen.add(top+'#counted'); tree[top].n++; }
+        if(sub) tree[top].subs[sub] = (tree[top].subs[sub]||0)+1;
+      });
+    });
+
+    const setActive=(el)=>{
+      box.querySelectorAll('.facet-name').forEach(t=>t.classList.remove('on'));
+      if(el) el.classList.add('on');
+      applySearch();
+    };
+
+    const mkRow=(label, count, onClick, expandable)=>{
+      const row=document.createElement('div'); row.className='facet-row';
+      const exp=document.createElement('span'); exp.className='facet-exp';
+      exp.textContent = expandable ? '+' : '';
+      const name=document.createElement('span'); name.className='facet-name';
+      name.textContent=label;
+      const n=document.createElement('span'); n.className='facet-n'; n.textContent=count||'';
+      name.onclick=()=>onClick(name);
+      row.append(exp, name, n);
+      return {row, exp, name};
+    };
+
+    // all
+    const allRow=mkRow('all', DATA.cards.length, el=>{ activeRegion=null; setActive(null);
+      box.querySelectorAll('.facet-name')[0].classList.add('on'); }, false);
+    box.appendChild(allRow.row); allRow.name.classList.add('on');
+
+    // needs you
+    const flagged=DATA.cards.filter(c=>['red','orange','purple'].includes(c.status)).length;
+    if(flagged){
+      const r=mkRow('⚑ needs you', flagged, el=>{
+        activeRegion = (activeRegion==='__attention__') ? null : '__attention__';
+        setActive(activeRegion ? el : null);
+        if(!activeRegion) box.querySelectorAll('.facet-name')[0].classList.add('on');
+      }, false);
+      r.name.style.color='#ff9d4d';
+      box.appendChild(r.row);
+    }
+
+    // regions, each expandable into its sub-entities
+    Object.keys(tree).filter(Boolean).sort((a,b)=>tree[b].n-tree[a].n).forEach(top=>{
+      const subs=Object.keys(tree[top].subs).sort((a,b)=>tree[top].subs[b]-tree[top].subs[a]);
+      const wrap=document.createElement('div'); wrap.className='facet';
+      const r=mkRow(top.replace(/-and-/g,'/'), tree[top].n, el=>{
+        activeRegion = (activeRegion===top) ? null : top;
+        setActive(activeRegion ? el : null);
+        if(!activeRegion) box.querySelectorAll('.facet-name')[0].classList.add('on');
+      }, subs.length>0);
+      r.name.insertAdjacentHTML('afterbegin','<i style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:1px;background:'+regionCol(top)+';box-shadow:0 0 6px '+regionCol(top)+'"></i>');
+      wrap.appendChild(r.row);
+      if(subs.length){
+        const sb=document.createElement('div'); sb.className='subs';
+        subs.forEach(sub=>{
+          const sr=mkRow(sub, tree[top].subs[sub], el=>{
+            const path=top+'/'+sub;
+            activeRegion = (activeRegion===path) ? null : path;
+            setActive(activeRegion ? el : null);
+            if(!activeRegion) box.querySelectorAll('.facet-name')[0].classList.add('on');
+          }, false);
+          sr.name.style.fontSize='12px';
+          sb.appendChild(sr.row);
+        });
+        wrap.appendChild(sb);
+        r.exp.onclick=()=>{ sb.classList.toggle('open');
+                            r.exp.textContent = sb.classList.contains('open') ? '−' : '+'; };
+      }
+      box.appendChild(wrap);
+    });
+  })();
+
+  // ---- timeline ---------------------------------------------------------
+  // Years are derived from the DATA every load, so a card dated 2027 simply
+  // makes 2027 the new right-hand end — no code change, no config.
+  // Equal-width years by design: the corpus is lopsided today (721 cards in
+  // 2026, 2 in 2011) and backfill will fill the gaps.
+  let yearCut = null;                       // null = show everything
+  const YEARS = (()=>{
+    const ys = DATA.cards.map(c=>parseInt((c.date||'').slice(0,4),10))
+                         .filter(y=>y>1900 && y<2200);
+    if(!ys.length) return [];
+    const lo=Math.min(...ys), hi=Math.max(...ys);
+    return Array.from({length:hi-lo+1},(_,i)=>lo+i);   // EVERY year, gaps included
+  })();
+  {
+    const tl=D('timeline'), range=D('tl-range'), lab=D('tl-label'),
+          ticks=D('tl-ticks'), reset=D('tl-reset'), cnt=D('tl-count');
+    if(YEARS.length < 2){ tl.style.display='none'; }
+    else {
+      range.min=0; range.max=YEARS.length-1; range.value=YEARS.length-1;
+      // a handful of evenly spaced labels; the track itself is one slot per year
+      const marks=[], step=Math.max(1,Math.round((YEARS.length-1)/5));
+      for(let i=0;i<YEARS.length;i+=step) marks.push(YEARS[i]);
+      if(marks[marks.length-1]!==YEARS[YEARS.length-1]) marks.push(YEARS[YEARS.length-1]);
+      ticks.innerHTML = marks.map(y=>`<span>${y}</span>`).join('');
+
+      const paint=()=>{
+        const i=+range.value, y=YEARS[i], last=i===YEARS.length-1;
+        yearCut = last ? null : y;
+        lab.textContent = last ? 'all years' : `up to ${y}`;
+        reset.style.display = last ? 'none' : 'inline-block';
+        applySearch();
+      };
+      range.addEventListener('input', paint);
+      reset.onclick=()=>{ range.value=YEARS.length-1; paint(); };
+      // count is filled by applySearch
+      window.__tlCount = n => { cnt.textContent = n + ' card' + (n===1?'':'s'); };
+    }
+  }
+
+  // ---- search + results list ----
+  const search=D('search'), countEl=D('count'), resultsEl=D('results');
+  function applySearch(){
+    const q=search.value.trim().toLowerCase();
+    let matches=[];
+    nodes.forEach(sp=>{
+      const c=sp.userData.card;
+      const hay=[c.title,c.title_original,c.summary,c.body_text,c.region,(c.entities||[]).join(' '),(c.entity_paths||[]).join(' ')].join(' ').toLowerCase();
+      const inFacet = !activeRegion
+        || (activeRegion==='__attention__' ? ['red','orange','purple'].includes(c.status)
+        : activeRegion.includes('/')
+          // sub-entity: the card must carry that exact path
+          ? (c.entity_paths||[]).includes(activeRegion) || c.home_path===activeRegion
+          : c.region===activeRegion);
+      // The timeline composes with search and the facets: all three must pass.
+      const yr = parseInt((c.date||'').slice(0,4),10);
+      const inTime = (yearCut===null) || !(yr>yearCut);
+      const on=(!q||hay.includes(q)) && inFacet && inTime;
+      sp.material.opacity=on?1:0.06;
+      sp.userData.mult=(q&&on?1.4:1);
+      if(on && (q||activeRegion||yearCut!==null)) matches.push(c);
+    });
+    const narrowed = q||activeRegion||(yearCut!==null);
+    normalEdges.material.opacity = narrowed?0.03:0.16;
+    wormEdges.material.opacity = narrowed?0.12:0.5;
+    // sub-entity labels follow the focused region
+    const focus = (activeRegion && !activeRegion.includes('/') &&
+                   activeRegion!=='__attention__') ? activeRegion
+                : (activeRegion && activeRegion.includes('/')) ? activeRegion.split('/')[0]
+                : null;
+    if(focus !== labelFocus){ labelFocus = focus; buildLabels(focus); }
+
+    const shown = nodes.filter(sp=>sp.material.opacity>0.5).length;
+    if(window.__tlCount) window.__tlCount(shown);
+    countEl.textContent = q ? matches.length+' / '+nodes.length+' match'
+      : activeRegion ? shown+' / '+nodes.length+(activeRegion==='__attention__'?' need you':' in '+activeRegion)
+      : nodes.length+' cards · '+DATA.edges.length+' edges';
+    // results list
+    resultsEl.innerHTML='';
+    if(q||activeRegion||yearCut!==null){
+      matches.forEach(c=>{
+        const row=document.createElement('div'); row.className='result';
+        const dot=document.createElement('span'); dot.className='rdot';
+        dot.style.background=nodeCol(c); dot.dataset.id=c.id;
+        row.appendChild(dot); row.appendChild(document.createTextNode(c.title||'(untitled)'));
+        row.onclick=()=>openCard(c); resultsEl.appendChild(row);
+      });
+    }
+  }
+  // Search and the facets compose (both must match), so a leftover keyword makes
+  // the filters look broken. One click to drop it, no hunting for backspace.
+  const clearBtn=D('clearsearch');
+  function syncClear(){ clearBtn.style.display = search.value ? 'block' : 'none'; }
+  clearBtn.onclick=()=>{ search.value=''; syncClear(); applySearch(); search.focus(); };
+  search.addEventListener('input',()=>{ syncClear(); applySearch(); });
+  search.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && search.value){
+      e.stopPropagation(); search.value=''; syncClear(); applySearch(); return;
+    }
+    if(e.key==='Enter'){
+    const q=search.value.trim().toLowerCase();
+    const hit=nodes.find(sp=>((sp.userData.card.title||'')+' '+(sp.userData.card.summary||'')).toLowerCase().includes(q));
+    if(hit) openCard(hit.userData.card);
+  }});
+
+  // ---- toggles ----
+  function setToggle(el,on){el.classList.toggle('on',on);}
+  D('t-edges').onclick=()=>{edgesOn=!edgesOn;normalEdges.visible=wormEdges.visible=edgesOn;setToggle(D('t-edges'),edgesOn);};
+  D('t-spin').onclick=()=>{controls.autoRotate=!controls.autoRotate;setToggle(D('t-spin'),controls.autoRotate);};
+  D('t-axes').onclick=()=>{axisGroup.visible=!axisGroup.visible;setToggle(D('t-axes'),axisGroup.visible);};
+  // filter drawer: works in static mode too (the job buttons inside it stay live-only)
+  { const panel=D('panel');
+    D('openfilters').onclick=()=>panel.classList.add('open');
+    D('closefilters').onclick=()=>panel.classList.remove('open');
+    addEventListener('keydown',e=>{ if(e.key==='Escape') panel.classList.remove('open'); }); }
+  D('t-color').onclick=()=>{
+    colorMode = colorMode==='region' ? 'status' : 'region';
+    nodes.forEach(sp=>{ const c=new THREE.Color(nodeCol(sp.userData.card)); sp.userData.col=c; sp.material.color.copy(c); });
+    D('lg-region').style.display = colorMode==='region' ? 'flex' : 'none';
+    D('lg-status').style.display = colorMode==='region' ? 'none' : 'flex';
+    setToggle(D('t-color'), colorMode==='status');
+    document.querySelectorAll('.rdot').forEach(d=>{ const c=DATA.cards.find(x=>x.id===d.dataset.id); if(c) d.style.background=nodeCol(c); });
+  };
+  controls.addEventListener('start',()=>{controls.autoRotate=false;setToggle(D('t-spin'),false);});
+
+  addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+
+  applySearch();
+  let clock=0;
+  (function loop(){
+    requestAnimationFrame(loop);
+    clock+=0.02;
+    const zf=zoomFactor();
+    nodes.forEach(sp=>{
+      if(sp===hovered) return;
+      sp.scale.setScalar(sp.userData.base*(sp.userData.mult||1)*zf);
+    });
+    if(originNode && hovered!==originNode){   // gentle pulse marks the origin
+      originNode.scale.setScalar(originNode.userData.base*zf*(1+0.16*Math.sin(clock*1.6)));
+    }
+    if(focusing){
+      focusing.t=Math.min(1,focusing.t+0.06);
+      const e=1-Math.pow(1-focusing.t,3);
+      controls.target.lerpVectors(focusing.from,focusing.to,e);
+      camera.position.lerpVectors(focusing.camFrom,focusing.camTo,e);
+      if(focusing.t>=1) focusing=null;
+    }
+    // region labels fade out as the camera closes in, so they never fill the screen
+    labels.forEach(l=>{
+      if(l.userData.op==null) l.userData.op=l.material.opacity;
+      const d=camera.position.distanceTo(l.position);
+      l.material.opacity=l.userData.op*Math.min(1,Math.max(0,(d-30)/90));
+    });
+    controls.update();
+    renderer.render(scene,camera);
+  })();
+})();
+</script>
+</body>
+</html>
